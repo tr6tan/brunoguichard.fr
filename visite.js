@@ -43,7 +43,7 @@ function roomAt(x){for(var i=0;i<ROOMS.length;i++)if(x<ROOMS[i][1]+.2)return i;r
 /* verrière de chaque salle : centre, ouverture (m), profondeur du puits, travées ; elle reste à l'intérieur du cadre des rails */
 var SKYS=[[{x:7.5,z:7,w:5.5,d:2.6,h:.6,nx:5,nz:2},{x:15,z:7,w:5.5,d:2.6,h:.6,nx:5,nz:2},{x:22.5,z:7,w:5.5,d:2.6,h:.6,nx:5,nz:2}]];   /* trois verrières par salle */
 /* x, z, longueur, largeur (emprise d'évitement), modèle, rotation autour de y (radians, facultative) */
-var BENCH=[[12,12.75,1.9,.5,'monolithe'],[26.6,12.1,1.5,1.25,'longue',2.36],[24.2,12.9,.4,.34,'tabouret',.35],[4.4,12.8,.4,.34,'tabouret',-.5],[1.1,13.0,.9,.9,'olivier',Math.PI],
+var BENCH=[[12,12.75,1.9,.5,'monolithe'],[26.6,12.1,1.58,1.58,'longue',2.36],[24.2,12.9,.4,.34,'tabouret',.35],[4.4,12.8,.4,.34,'tabouret',-.5],[1.1,13.0,.9,.9,'olivier',Math.PI],
   [11.6,3.5,1.7,.5,'pierre'],[28.9,1.1,.9,.9,'olivier',1.9],[19.6,9.9,1.6,.42,'chene']];
 var ROUND={pouf:1,olivier:1};   /* le tabouret galet n'est plus rond */
 /* salle 2 : foyer contemporain (ouverture cerclée d'acier noir sur un socle de pierre blanche) à la place de la cheminée de marbre */
@@ -444,14 +444,14 @@ var FD=D+WALLT,pq=parquet(),floor;
   /* sous les meubles : pénombre large, plus une ombre de contact serrée pour ce qui repose à même le sol */
   a.shadowOffsetX=2000;a.fillStyle='#000';
   /* fp : emprise réelle au sol du meuble (longueur, largeur), distincte de la zone d'évitement de BENCH */
-  var FP={longue:[1.5,.56],olivier:[.55,.55],tabouret:[.35,.3],monolithe:[1.9,.5],chene:[1.56,.41]};
+  var FP={longue:[1.62,.58],pierre:[1.7,.46],olivier:[.55,.55],tabouret:[.35,.3],monolithe:[1.9,.5],chene:[1.56,.41]};
   function sh(b,al,bl,gr,sc){var f=FP[b[4]]||[b[2],b[3]],L=f[0]*(sc||1),W=f[1]*(sc||1);a.shadowColor='rgba(20,14,8,'+al+')';a.shadowBlur=bl*PPM;a.beginPath();
     if(ROUND[b[4]])a.arc(b[0]*PPM-2000,b[1]*PPM,(L/2+gr)*PPM,0,7);
     else{a.save();a.translate(b[0]*PPM-2000,b[1]*PPM);a.rotate(-(b[5]||0));a.rect((-L/2-gr)*PPM,(-W/2-gr)*PPM,(L+2*gr)*PPM,(W+2*gr)*PPM);a.restore()}a.fill()}
   BENCH.forEach(function(b){var t=b[4];
-    if(t==='longue'){sh(b,.5,.4,.02,.9);return}   /* piétement en ruban : pénombre large et légère, le contact vient de l'occlusion du modèle */
+    if(t==='longue'){sh(b,.7,.4,.05);sh(b,.6,.08,0);return}   /* boucle de chêne : le patin court au sol sur toute la longueur */
     if(t==='olivier'){sh(b,.75,.36,.1);sh(b,.6,.08,0);sh(b,.85,.035,-.005);sh(b,.22,1.1,.35);return}   /* pot, plus l'ombre douce de la couronne */
-    var sol=t==='pierre'||t==='pouf'||t==='monolithe'||t==='tabouret';sh(b,sol?.8:.78,sol?.42:.3,sol?.08:.03);if(sol)sh(b,.7,.1,0);if(t==='monolithe'||t==='tabouret')sh(b,.85,.035,-.005)});
+    var sol=t==='pierre'||t==='pouf'||t==='monolithe'||t==='tabouret';sh(b,sol?.8:.78,sol?.42:.3,sol?.08:.03);if(sol)sh(b,.7,.1,0);if(t==='monolithe'||t==='tabouret'||t==='pierre')sh(b,.85,.035,-.005)});
   if(!FIRE){}else if(MODERN(1)){sh([FIRE.x,.2,FIRE.w,.4,''],.7,.3,.03);sh([FIRE.x,.2,FIRE.w,.4,''],.8,.06,0)}else sh([FIRE.x,.08,FIRE.w,.55,''],.6,.3,.03);
   a.shadowColor='transparent';dith(a,w,h);
   var g=new THREE.PlaneGeometry(XMAX,FD);g.setAttribute('uv1',new THREE.BufferAttribute(g.attributes.uv.array.slice(),2));
