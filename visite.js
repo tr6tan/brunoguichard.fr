@@ -580,35 +580,51 @@ ROOMS.forEach(function(r,ri){
 /* Cimaises libres de 3,6 m : deux faces enduites (même lumière peinte que les murs, puis précalculée), chants et dessus blancs, plinthe en creux */
 function poolsAt(W,test){return HANG.filter(test).map(function(h){return{s:W.s(h.x,h.z),y:CFG.MID}})}
 var mCap=new THREE.MeshStandardMaterial({color:0xf2f2f0,roughness:.9,metalness:0});mats.push(mCap);
+var RA=.015;   /* arêtes des cimaises et du mur courbe adoucies au rayon de 15 mm, comme un enduit sur cornière arrondie */
 CIM.forEach(function(c){
   var x0=c.x-c.L/2,x1=c.x+c.L/2,zn=c.z-CT/2,zs=c.z+CT/2;
-  [[new Wall(x1,zn,-1,0,c.L),zn,-1],[new Wall(x0,zs,1,0,c.L),zs,1]].forEach(function(q){var W=q[0];
-    wallFace(W,null,{h:CH-SOC,y0:SOC,modern:.04,cl:.1,cr:.1,pools:poolsAt(W,function(h){return h.wall==='C'&&Math.abs(h.z-q[1])<.02&&h.nz===q[2]&&Math.abs(h.x-c.x)<c.L/2})})});
+  [[new Wall(x1-RA,zn,-1,0,c.L-2*RA),zn,-1],[new Wall(x0+RA,zs,1,0,c.L-2*RA),zs,1]].forEach(function(q){var W=q[0];
+    wallFace(W,null,{h:CH-SOC-RA,y0:SOC,modern:.04,cl:.1,cr:.1,pools:poolsAt(W,function(h){return h.wall==='C'&&Math.abs(h.z-q[1])<.02&&h.nz===q[2]&&Math.abs(h.x-c.x)<c.L/2})})});
   var pl=new THREE.Mesh(new THREE.BoxGeometry(c.L-.05,SOC,CT-.05),mGap);pl.position.set(c.x,SOC/2,c.z);pl.receiveShadow=true;scene.add(pl);   /* socle en retrait : la cimaise semble posée sur une ombre */
-  var cap=new THREE.Mesh(new THREE.PlaneGeometry(c.L+.02,CT).rotateX(-Math.PI/2),mCap);cap.position.set(c.x,CH,c.z);cap.castShadow=true;cap.receiveShadow=false;scene.add(cap);WALLS.push(cap);   /* dessus : un plan horizontal, sans tranche qui scintille */
-  [x0-.005,x1+.005].forEach(function(x){var e=new THREE.Mesh(new THREE.BoxGeometry(.01,CH-SOC,CT),mCap);e.position.set(x,SOC+(CH-SOC)/2,c.z);e.castShadow=true;e.receiveShadow=false;scene.add(e);WALLS.push(e)});
+  /* coiffe aux arêtes adoucies (rayon RA) : dessus, bouts et leurs arrondis ; ses grandes faces restent 0,5 mm derrière les faces enduites */
+  var cf=new THREE.Mesh(new RoundedBoxGeometry(c.L,CH-SOC,CT-.001,5,RA),mCap);cf.position.set(c.x,SOC+(CH-SOC)/2,c.z);cf.castShadow=true;cf.receiveShadow=false;scene.add(cf);WALLS.push(cf);
 });
 /* Mur courbe : deux faces en bandes (40 pans), coordonnées de texture déroulées le long de l'arc pour la lumière ; dessus et bouts blancs */
 (function(){
   var N=40,a0=ARC.a0,a1=ARC.a1,ri=ARC.r-ARC.t/2,ro=ARC.r+ARC.t/2;
   function face(r,inner){
-    var L=(a1-a0)*r,P=[],Nn=[],U=[],I=[],k;
-    for(k=0;k<=N;k++){var a=a0+(a1-a0)*k/N,cx=Math.cos(a),sz=Math.sin(a),sv=inner?(a-a0)*r:(a1-a)*r;
-      [SOC,CH].forEach(function(y){P.push(ARC.x+r*cx,y,ARC.z+r*sz);Nn.push(inner?-cx:cx,0,inner?-sz:sz);U.push(sv/L,(y-SOC)/(CH-SOC))})}
+    var b0=a0+RA/r,b1=a1-RA/r,L=(b1-b0)*r,P=[],Nn=[],U=[],I=[],k;   /* la face s'arrête où commence l'arrondi des arêtes */
+    for(k=0;k<=N;k++){var a=b0+(b1-b0)*k/N,cx=Math.cos(a),sz=Math.sin(a),sv=inner?(a-b0)*r:(b1-a)*r;
+      [SOC,CH-RA].forEach(function(y){P.push(ARC.x+r*cx,y,ARC.z+r*sz);Nn.push(inner?-cx:cx,0,inner?-sz:sz);U.push(sv/L,(y-SOC)/(CH-RA-SOC))})}
     for(k=0;k<N;k++){var b=k*2;if(inner)I.push(b,b+2,b+1,b+1,b+2,b+3);else I.push(b,b+1,b+2,b+1,b+3,b+2)}
     var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(Nn,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);
-    var pools=inner?HANG.filter(function(h){return h.arc!=null}).map(function(h){return{s:(h.arc-a0)*r,y:CFG.MID}}):[];
-    var m=new THREE.Mesh(g,wallMat(bakeWall(L,{h:CH-SOC,modern:.04,cl:.1,cr:.1,pools:pools}),L,true));m.castShadow=m.receiveShadow=true;m.matrixAutoUpdate=false;scene.add(m);WALLS.push(m);
+    var pools=inner?HANG.filter(function(h){return h.arc!=null}).map(function(h){return{s:(h.arc-a0)*r-RA,y:CFG.MID}}):[];
+    var m=new THREE.Mesh(g,wallMat(bakeWall(L,{h:CH-SOC-RA,modern:.04,cl:.1,cr:.1,pools:pools}),L,true));m.castShadow=m.receiveShadow=true;m.matrixAutoUpdate=false;scene.add(m);WALLS.push(m);
   }
   face(ri,true);face(ro,false);
   (function(){var P=[],I=[],k,r1=ri+.025,r2=ro-.025;for(k=0;k<=N;k++){var a=a0+(a1-a0)*k/N,c=Math.cos(a),z=Math.sin(a);P.push(ARC.x+r1*c,0,ARC.z+r1*z,ARC.x+r1*c,SOC,ARC.z+r1*z,ARC.x+r2*c,0,ARC.z+r2*z,ARC.x+r2*c,SOC,ARC.z+r2*z)}
     for(k=0;k<N;k++){var b=k*4;I.push(b,b+4,b+1,b+1,b+4,b+5,b+2,b+3,b+6,b+3,b+7,b+6)}var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();
     var gm=mGap.clone();gm.side=THREE.DoubleSide;var pm=new THREE.Mesh(g,gm);scene.add(pm)})();   /* socle en retrait du mur courbe */
-  var P=[],I=[],k;for(k=0;k<=N;k++){var a=a0+(a1-a0)*k/N;P.push(ARC.x+ri*Math.cos(a),CH,ARC.z+ri*Math.sin(a),ARC.x+ro*Math.cos(a),CH,ARC.z+ro*Math.sin(a))}
-  for(k=0;k<N;k++){var b=k*2;I.push(b,b+1,b+2,b+1,b+3,b+2)}
-  var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();
-  var top=new THREE.Mesh(g,mCap);top.castShadow=true;top.receiveShadow=false;scene.add(top);WALLS.push(top);
-  [[a0,-1],[a1,1]].forEach(function(q){var a=q[0]+q[1]*.005/ARC.r,e=new THREE.Mesh(new THREE.BoxGeometry(ARC.t,CH-SOC,.01),mCap);e.position.set(ARC.x+ARC.r*Math.cos(a),SOC+(CH-SOC)/2,ARC.z+ARC.r*Math.sin(a));e.rotation.y=-a;e.castShadow=true;e.receiveShadow=false;scene.add(e)});
+  /* coiffe aux arêtes adoucies : section en rectangle arrondi en haut (rayon RA), balayée le long de l'arc ; aux deux bouts, la section
+     se resserre en quart de cercle (bouts arrondis), puis un bouchon plat. Ses flancs restent 0,5 mm derrière les faces enduites. */
+  (function(){
+    var NC=6,rings=[],k,P=[],I=[];
+    function sec(e){var p=[],r0=ri+.0005+e,r1=ro-.0005-e,yt=CH-e,j,t;p.push([r0,SOC]);
+      for(j=0;j<=NC;j++){t=Math.PI-j*Math.PI/2/NC;p.push([r0+RA+RA*Math.cos(t),yt-RA+RA*Math.sin(t)])}
+      for(j=0;j<=NC;j++){t=Math.PI/2-j*Math.PI/2/NC;p.push([r1-RA+RA*Math.cos(t),yt-RA+RA*Math.sin(t)])}
+      p.push([r1,SOC]);return p}
+    var st=[[a0,RA]];for(k=1;k<=3;k++){var f=k*Math.PI/8;st.push([a0+RA*(1-Math.cos(f))/ARC.r,RA*(1-Math.sin(f))])}   /* bout de départ, du bouchon au plein */
+    for(k=0;k<=N;k++)st.push([a0+RA/ARC.r+(a1-a0-2*RA/ARC.r)*k/N,0]);
+    for(k=3;k>=1;k--){var f2=k*Math.PI/8;st.push([a1-RA*(1-Math.cos(f2))/ARC.r,RA*(1-Math.sin(f2))])}
+    st.push([a1,RA]);
+    var K=0;st.forEach(function(q){var c=Math.cos(q[0]),z=Math.sin(q[0]),S=sec(q[1]);K=S.length;S.forEach(function(v){P.push(ARC.x+v[0]*c,v[1],ARC.z+v[0]*z)})});
+    for(k=0;k<st.length-1;k++)for(var j=0;j<K-1;j++){var A=k*K+j,B=A+1,C=A+K,Dd=C+1;I.push(A,C,B,B,C,Dd)}
+    var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();
+    var mcf=mCap.clone();mcf.side=THREE.DoubleSide;mats.push(mcf);var m=new THREE.Mesh(g,mcf);m.castShadow=true;m.receiveShadow=false;scene.add(m);WALLS.push(m);   /* sens des triangles indifférent */
+    [0,st.length-1].forEach(function(r){var Q=[],J=[],q,c=Math.cos(st[r][0]),z=Math.sin(st[r][0]);sec(st[r][1]).forEach(function(v){Q.push(ARC.x+v[0]*c,v[1],ARC.z+v[0]*z)});
+      for(q=1;q<K-1;q++)J.push(0,q,q+1);var gc=new THREE.BufferGeometry();gc.setAttribute('position',new THREE.Float32BufferAttribute(Q,3));gc.setIndex(J);gc.computeVertexNormals();
+      var mc=new THREE.Mesh(gc,mcf);mc.castShadow=true;mc.receiveShadow=false;scene.add(mc);WALLS.push(mc)});
+  })();
 })();
 /* embrasures entre les salles : tableaux et linteau lambrissés */
 /* Entrée du musée : le mur ouest de la salle 1 s'ouvre sur un vestibule blanc, fermé au fond par une porte vitrée pleine de jour.
