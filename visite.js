@@ -585,8 +585,8 @@ CIM.forEach(function(c){
   [[new Wall(x1,zn,-1,0,c.L),zn,-1],[new Wall(x0,zs,1,0,c.L),zs,1]].forEach(function(q){var W=q[0];
     wallFace(W,null,{h:CH-SOC,y0:SOC,modern:.04,cl:.1,cr:.1,pools:poolsAt(W,function(h){return h.wall==='C'&&Math.abs(h.z-q[1])<.02&&h.nz===q[2]&&Math.abs(h.x-c.x)<c.L/2})})});
   var pl=new THREE.Mesh(new THREE.BoxGeometry(c.L-.05,SOC,CT-.05),mGap);pl.position.set(c.x,SOC/2,c.z);pl.receiveShadow=true;scene.add(pl);   /* socle en retrait : la cimaise semble posée sur une ombre */
-  var cap=new THREE.Mesh(new THREE.BoxGeometry(c.L+.02,.004,CT),mCap);cap.position.set(c.x,CH+.002,c.z);   /* posé sur les faces, sans les recouvrir : plus de clignotement */cap.castShadow=cap.receiveShadow=true;scene.add(cap);WALLS.push(cap);
-  [x0-.005,x1+.005].forEach(function(x){var e=new THREE.Mesh(new THREE.BoxGeometry(.01,CH-SOC,CT),mCap);e.position.set(x,SOC+(CH-SOC)/2,c.z);e.castShadow=e.receiveShadow=true;scene.add(e);WALLS.push(e)});
+  var cap=new THREE.Mesh(new THREE.PlaneGeometry(c.L+.02,CT).rotateX(-Math.PI/2),mCap);cap.position.set(c.x,CH,c.z);cap.castShadow=true;cap.receiveShadow=false;scene.add(cap);WALLS.push(cap);   /* dessus : un plan horizontal, sans tranche qui scintille */
+  [x0-.005,x1+.005].forEach(function(x){var e=new THREE.Mesh(new THREE.BoxGeometry(.01,CH-SOC,CT),mCap);e.position.set(x,SOC+(CH-SOC)/2,c.z);e.castShadow=true;e.receiveShadow=false;scene.add(e);WALLS.push(e)});
 });
 /* Mur courbe : deux faces en bandes (40 pans), coordonnées de texture déroulées le long de l'arc pour la lumière ; dessus et bouts blancs */
 (function(){
@@ -604,11 +604,11 @@ CIM.forEach(function(c){
   (function(){var P=[],I=[],k,r1=ri+.025,r2=ro-.025;for(k=0;k<=N;k++){var a=a0+(a1-a0)*k/N,c=Math.cos(a),z=Math.sin(a);P.push(ARC.x+r1*c,0,ARC.z+r1*z,ARC.x+r1*c,SOC,ARC.z+r1*z,ARC.x+r2*c,0,ARC.z+r2*z,ARC.x+r2*c,SOC,ARC.z+r2*z)}
     for(k=0;k<N;k++){var b=k*4;I.push(b,b+4,b+1,b+1,b+4,b+5,b+2,b+3,b+6,b+3,b+7,b+6)}var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();
     var gm=mGap.clone();gm.side=THREE.DoubleSide;var pm=new THREE.Mesh(g,gm);scene.add(pm)})();   /* socle en retrait du mur courbe */
-  var P=[],I=[],k;for(k=0;k<=N;k++){var a=a0+(a1-a0)*k/N;P.push(ARC.x+ri*Math.cos(a),CH+.002,ARC.z+ri*Math.sin(a),ARC.x+ro*Math.cos(a),CH+.002,ARC.z+ro*Math.sin(a))}
+  var P=[],I=[],k;for(k=0;k<=N;k++){var a=a0+(a1-a0)*k/N;P.push(ARC.x+ri*Math.cos(a),CH,ARC.z+ri*Math.sin(a),ARC.x+ro*Math.cos(a),CH,ARC.z+ro*Math.sin(a))}
   for(k=0;k<N;k++){var b=k*2;I.push(b,b+1,b+2,b+1,b+3,b+2)}
   var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();
-  var top=new THREE.Mesh(g,mCap);top.castShadow=top.receiveShadow=true;scene.add(top);WALLS.push(top);
-  [[a0,-1],[a1,1]].forEach(function(q){var a=q[0]+q[1]*.005/ARC.r,e=new THREE.Mesh(new THREE.BoxGeometry(ARC.t,CH-SOC,.01),mCap);e.position.set(ARC.x+ARC.r*Math.cos(a),SOC+(CH-SOC)/2,ARC.z+ARC.r*Math.sin(a));e.rotation.y=-a;e.castShadow=e.receiveShadow=true;scene.add(e)});
+  var top=new THREE.Mesh(g,mCap);top.castShadow=true;top.receiveShadow=false;scene.add(top);WALLS.push(top);
+  [[a0,-1],[a1,1]].forEach(function(q){var a=q[0]+q[1]*.005/ARC.r,e=new THREE.Mesh(new THREE.BoxGeometry(ARC.t,CH-SOC,.01),mCap);e.position.set(ARC.x+ARC.r*Math.cos(a),SOC+(CH-SOC)/2,ARC.z+ARC.r*Math.sin(a));e.rotation.y=-a;e.castShadow=true;e.receiveShadow=false;scene.add(e)});
 })();
 /* embrasures entre les salles : tableaux et linteau lambrissés */
 /* Entrée du musée : le mur ouest de la salle 1 s'ouvre sur un vestibule blanc, fermé au fond par une porte vitrée pleine de jour.
