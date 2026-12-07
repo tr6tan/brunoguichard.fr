@@ -1,5 +1,5 @@
 {
- "Emax": 1.238626480102539,
+ "Emax": 0.9787101745605469,
  "poids": {
   "A": 2.0,
   "B": 3.0,
@@ -9,123 +9,74 @@
  "surfaces": [
   {
    "nom": "sol_0",
-   "largeur": 360,
-   "hauteur": 297
+   "largeur": 1200,
+   "hauteur": 577
   },
   {
-   "nom": "sol_1",
-   "largeur": 280,
-   "hauteur": 297
+   "nom": "plafond_1",
+   "largeur": 960,
+   "hauteur": 448
   },
   {
-   "nom": "sol_2",
-   "largeur": 240,
-   "hauteur": 297
+   "nom": "mur_2",
+   "largeur": 960,
+   "hauteur": 176
   },
   {
-   "nom": "sol_3",
-   "largeur": 200,
-   "hauteur": 297
+   "nom": "mur_3",
+   "largeur": 960,
+   "hauteur": 176
   },
   {
-   "nom": "plafond_4",
-   "largeur": 288,
-   "hauteur": 224
+   "nom": "mur_4",
+   "largeur": 448,
+   "hauteur": 176
   },
   {
-   "nom": "plafond_5",
-   "largeur": 224,
-   "hauteur": 224
+   "nom": "mur_5",
+   "largeur": 448,
+   "hauteur": 176
   },
   {
-   "nom": "plafond_6",
-   "largeur": 192,
-   "hauteur": 224
+   "nom": "mur_6",
+   "largeur": 179,
+   "hauteur": 115
   },
   {
-   "nom": "plafond_7",
-   "largeur": 160,
-   "hauteur": 224
+   "nom": "mur_7",
+   "largeur": 179,
+   "hauteur": 115
   },
   {
    "nom": "mur_8",
-   "largeur": 288,
-   "hauteur": 118
+   "largeur": 179,
+   "hauteur": 115
   },
   {
    "nom": "mur_9",
-   "largeur": 288,
-   "hauteur": 118
+   "largeur": 179,
+   "hauteur": 115
   },
   {
    "nom": "mur_10",
-   "largeur": 224,
-   "hauteur": 118
+   "largeur": 179,
+   "hauteur": 115
   },
   {
    "nom": "mur_11",
-   "largeur": 224,
-   "hauteur": 118
+   "largeur": 179,
+   "hauteur": 115
   },
   {
    "nom": "mur_12",
-   "largeur": 224,
-   "hauteur": 118
+   "largeur": 201,
+   "hauteur": 115
   },
   {
    "nom": "mur_13",
-   "largeur": 224,
-   "hauteur": 118
-  },
-  {
-   "nom": "mur_14",
-   "largeur": 224,
-   "hauteur": 118
-  },
-  {
-   "nom": "mur_15",
-   "largeur": 224,
-   "hauteur": 118
-  },
-  {
-   "nom": "mur_16",
-   "largeur": 192,
-   "hauteur": 118
-  },
-  {
-   "nom": "mur_17",
-   "largeur": 192,
-   "hauteur": 118
-  },
-  {
-   "nom": "mur_18",
-   "largeur": 224,
-   "hauteur": 118
-  },
-  {
-   "nom": "mur_19",
-   "largeur": 224,
-   "hauteur": 118
-  },
-  {
-   "nom": "mur_20",
-   "largeur": 160,
-   "hauteur": 118
-  },
-  {
-   "nom": "mur_21",
-   "largeur": 160,
-   "hauteur": 118
-  },
-  {
-   "nom": "mur_22",
-   "largeur": 224,
-   "hauteur": 118
-  },
-  {
-   "nom": "mur_23",
-   "largeur": 224,
-   "hauteur": 118
+   "largeur": 220,
+   "hauteur": 115
   }
- ]
+ ],
+ "version": "20261207172544"
 }
