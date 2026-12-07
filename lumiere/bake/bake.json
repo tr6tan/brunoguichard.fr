@@ -1,5 +1,5 @@
 {
- "Emax": 0.9787101745605469,
+ "Emax": 0.9790841341018677,
  "poids": {
   "A": 2.0,
   "B": 3.0,
@@ -40,43 +40,43 @@
   {
    "nom": "mur_6",
    "largeur": 179,
-   "hauteur": 115
+   "hauteur": 113
   },
   {
    "nom": "mur_7",
    "largeur": 179,
-   "hauteur": 115
+   "hauteur": 113
   },
   {
    "nom": "mur_8",
    "largeur": 179,
-   "hauteur": 115
+   "hauteur": 113
   },
   {
    "nom": "mur_9",
    "largeur": 179,
-   "hauteur": 115
+   "hauteur": 113
   },
   {
    "nom": "mur_10",
    "largeur": 179,
-   "hauteur": 115
+   "hauteur": 113
   },
   {
    "nom": "mur_11",
    "largeur": 179,
-   "hauteur": 115
+   "hauteur": 113
   },
   {
    "nom": "mur_12",
    "largeur": 201,
-   "hauteur": 115
+   "hauteur": 113
   },
   {
    "nom": "mur_13",
    "largeur": 220,
-   "hauteur": 115
+   "hauteur": 113
   }
  ],
- "version": "20261207172544"
+ "version": "20261207175848"
 }

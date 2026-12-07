@@ -43,9 +43,9 @@ function roomAt(x){for(var i=0;i<ROOMS.length;i++)if(x<ROOMS[i][1]+.2)return i;r
 /* verrière de chaque salle : centre, ouverture (m), profondeur du puits, travées ; elle reste à l'intérieur du cadre des rails */
 var SKYS=[[{x:7.5,z:7,w:5.5,d:2.6,h:.6,nx:5,nz:2},{x:15,z:7,w:5.5,d:2.6,h:.6,nx:5,nz:2},{x:22.5,z:7,w:5.5,d:2.6,h:.6,nx:5,nz:2}]];   /* trois verrières par salle */
 /* x, z, longueur, largeur (emprise d'évitement), modèle, rotation autour de y (radians, facultative) */
-var BENCH=[[12,12.75,1.9,.5,'monolithe'],[26.6,12.1,1.5,1.25,'longue',2.36],[24.2,12.9,.36,.36,'tabouret'],[4.4,12.8,.36,.36,'tabouret',2.44],[1.1,13.0,.9,.9,'olivier',Math.PI],
-  [11.6,3.5,1.7,.5,'pierre'],[28.9,1.1,.9,.9,'olivier',1.9],[19.6,9.9,1.5,.46,'chene']];
-var ROUND={pouf:1,tabouret:1,olivier:1};
+var BENCH=[[12,12.75,1.9,.5,'monolithe'],[26.6,12.1,1.5,1.25,'longue',2.36],[24.2,12.9,.4,.34,'tabouret',.35],[4.4,12.8,.4,.34,'tabouret',-.5],[1.1,13.0,.9,.9,'olivier',Math.PI],
+  [11.6,3.5,1.7,.5,'pierre'],[28.9,1.1,.9,.9,'olivier',1.9],[19.6,9.9,1.6,.42,'chene']];
+var ROUND={pouf:1,olivier:1};   /* le tabouret galet n'est plus rond */
 /* salle 2 : foyer contemporain (ouverture cerclée d'acier noir sur un socle de pierre blanche) à la place de la cheminée de marbre */
 var FIRE=null;   /* plus de cheminée dans la halle */
 /* Cimaises libres (centre, longueur ; parallèles au mur nord) et mur courbe (centre, rayon, angles en degrés, ouvert au sud) */
@@ -444,7 +444,7 @@ var FD=D+WALLT,pq=parquet(),floor;
   /* sous les meubles : pénombre large, plus une ombre de contact serrée pour ce qui repose à même le sol */
   a.shadowOffsetX=2000;a.fillStyle='#000';
   /* fp : emprise réelle au sol du meuble (longueur, largeur), distincte de la zone d'évitement de BENCH */
-  var FP={longue:[1.5,.56],olivier:[.55,.55],tabouret:[.36,.36],monolithe:[1.9,.5]};
+  var FP={longue:[1.5,.56],olivier:[.55,.55],tabouret:[.35,.3],monolithe:[1.9,.5],chene:[1.56,.41]};
   function sh(b,al,bl,gr,sc){var f=FP[b[4]]||[b[2],b[3]],L=f[0]*(sc||1),W=f[1]*(sc||1);a.shadowColor='rgba(20,14,8,'+al+')';a.shadowBlur=bl*PPM;a.beginPath();
     if(ROUND[b[4]])a.arc(b[0]*PPM-2000,b[1]*PPM,(L/2+gr)*PPM,0,7);
     else{a.save();a.translate(b[0]*PPM-2000,b[1]*PPM);a.rotate(-(b[5]||0));a.rect((-L/2-gr)*PPM,(-W/2-gr)*PPM,(L+2*gr)*PPM,(W+2*gr)*PPM);a.restore()}a.fill()}
