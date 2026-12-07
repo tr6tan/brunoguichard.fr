@@ -1,0 +1,131 @@
+{
+ "Emax": 1.238626480102539,
+ "poids": {
+  "A": 2.0,
+  "B": 3.0,
+  "C": 0.5
+ },
+ "unites": "éclairement diffus Cycles (passe DIFFUSE direct+indirect, sans couleur) ; A = émission force 1, B = soleil 1 W/m², C = spots 100 W ; PNG = sRGB(E/Emax)",
+ "surfaces": [
+  {
+   "nom": "sol_0",
+   "largeur": 360,
+   "hauteur": 297
+  },
+  {
+   "nom": "sol_1",
+   "largeur": 280,
+   "hauteur": 297
+  },
+  {
+   "nom": "sol_2",
+   "largeur": 240,
+   "hauteur": 297
+  },
+  {
+   "nom": "sol_3",
+   "largeur": 200,
+   "hauteur": 297
+  },
+  {
+   "nom": "plafond_4",
+   "largeur": 288,
+   "hauteur": 224
+  },
+  {
+   "nom": "plafond_5",
+   "largeur": 224,
+   "hauteur": 224
+  },
+  {
+   "nom": "plafond_6",
+   "largeur": 192,
+   "hauteur": 224
+  },
+  {
+   "nom": "plafond_7",
+   "largeur": 160,
+   "hauteur": 224
+  },
+  {
+   "nom": "mur_8",
+   "largeur": 288,
+   "hauteur": 118
+  },
+  {
+   "nom": "mur_9",
+   "largeur": 288,
+   "hauteur": 118
+  },
+  {
+   "nom": "mur_10",
+   "largeur": 224,
+   "hauteur": 118
+  },
+  {
+   "nom": "mur_11",
+   "largeur": 224,
+   "hauteur": 118
+  },
+  {
+   "nom": "mur_12",
+   "largeur": 224,
+   "hauteur": 118
+  },
+  {
+   "nom": "mur_13",
+   "largeur": 224,
+   "hauteur": 118
+  },
+  {
+   "nom": "mur_14",
+   "largeur": 224,
+   "hauteur": 118
+  },
+  {
+   "nom": "mur_15",
+   "largeur": 224,
+   "hauteur": 118
+  },
+  {
+   "nom": "mur_16",
+   "largeur": 192,
+   "hauteur": 118
+  },
+  {
+   "nom": "mur_17",
+   "largeur": 192,
+   "hauteur": 118
+  },
+  {
+   "nom": "mur_18",
+   "largeur": 224,
+   "hauteur": 118
+  },
+  {
+   "nom": "mur_19",
+   "largeur": 224,
+   "hauteur": 118
+  },
+  {
+   "nom": "mur_20",
+   "largeur": 160,
+   "hauteur": 118
+  },
+  {
+   "nom": "mur_21",
+   "largeur": 160,
+   "hauteur": 118
+  },
+  {
+   "nom": "mur_22",
+   "largeur": 224,
+   "hauteur": 118
+  },
+  {
+   "nom": "mur_23",
+   "largeur": 224,
+   "hauteur": 118
+  }
+ ]
+}
