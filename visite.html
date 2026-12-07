@@ -40,6 +40,21 @@ ol{list-style:none}
 .top .name{font-weight:500}
 .top nav{display:flex;gap:clamp(16px,2.4vw,32px)}
 .top nav a,.top nav button{color:var(--mute);padding:6px 0}
+#cfbtn[aria-pressed="true"]{color:var(--ink);text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:1px}
+/* mode confort : fondu blanc pendant les déplacements */
+.fade{position:fixed;inset:0;z-index:4;background:#fff;opacity:0;pointer-events:none}
+/* fiche de l'œuvre qui se pose sur le tableau au survol du cartel */
+.lbl{position:fixed;z-index:4;left:0;top:0;width:240px;padding:13px 16px 12px 19px;background:rgba(255,255,255,.97);color:var(--ink);font-size:13px;line-height:1.35;pointer-events:none;
+  opacity:0;transform:translate3d(var(--x,0),var(--y,0),0) translateY(10px);transition:opacity .26s ease,transform .34s cubic-bezier(.2,.7,.2,1);box-shadow:0 1px 2px rgba(0,0,0,.06),0 10px 28px rgba(0,0,0,.10)}
+.lbl::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c,#111);transform:scaleY(0);transform-origin:top;transition:transform .38s cubic-bezier(.2,.7,.2,1) .04s}
+.lbl.on{opacity:1;transform:translate3d(var(--x,0),var(--y,0),0)}
+.lbl.on::before{transform:scaleY(1)}
+.lbl p{opacity:0;transform:translateY(5px);transition:opacity .24s ease,transform .3s cubic-bezier(.2,.7,.2,1)}
+.lbl.on p{opacity:1;transform:none}
+.lbl.on p:nth-child(2){transition-delay:.04s}.lbl.on p:nth-child(3){transition-delay:.08s}.lbl.on p:nth-child(4){transition-delay:.12s}
+.lbl .n{color:var(--c,#111);font-variant-numeric:tabular-nums;font-size:12px;margin-bottom:5px}
+.lbl .a{font-weight:500}.lbl .t{font-style:italic}.lbl .m{color:var(--mute);margin-top:6px}
+@media(prefers-reduced-motion:reduce){.lbl,.lbl p,.lbl::before{transition:opacity .15s linear}}
 .top nav a:hover,.top nav button:hover,.top nav button[aria-expanded="true"]{color:var(--ink)}
 #planbtn{display:inline}
 
@@ -102,11 +117,13 @@ body.entering .top,body.entering .panel{opacity:0;pointer-events:none}
 <body>
 <header class="top">
   <a class="name" href="index.html">Bruno Guichard</a>
-  <nav aria-label="Navigation"><button id="planbtn" type="button" aria-expanded="false" aria-controls="plan">Plan</button><a class="opt" href="index.html#oeuvres">Œuvres</a><a href="index.html">Retour au site</a></nav>
+  <nav aria-label="Navigation"><button id="cfbtn" type="button" aria-pressed="false" title="Moins de mouvement : déplacements en fondu, rien ne bouge tout seul">Confort</button><button id="planbtn" type="button" aria-expanded="false" aria-controls="plan">Plan</button><a class="opt" href="index.html#oeuvres">Œuvres</a><a href="index.html">Retour au site</a></nav>
 </header>
 
 <canvas id="c" tabindex="0" role="application" aria-label="Galerie en trois dimensions. Flèches ou ZQSD pour se déplacer, N et P pour passer d’une œuvre à l’autre, Échap pour quitter une œuvre."></canvas>
 
+<div class="fade" id="fade" aria-hidden="true"></div>
+<div class="lbl" id="lbl" aria-hidden="true"><p class="n" id="lbn"></p><p class="a">Bruno Guichard</p><p class="t" id="lbt"></p><p class="m">Peinture</p></div>
 <section class="panel fiche" id="fiche" aria-label="Œuvre regardée" hidden>
   <p class="cur"><span id="fn" aria-hidden="true"></span><span id="ft">Visite libre</span></p>
   <p class="sub"><span id="fk">La halle</span><span class="num" id="fc"></span><span id="fs">30 tableaux</span></p>
@@ -136,7 +153,7 @@ body.entering .top,body.entering .panel{opacity:0;pointer-events:none}
 <script src="three.addons.js"></script>
 <script src="oeuvres.js?v=30"></script>
 <script src="cadres.js?v=C3M02"></script>
-<script src="visite.js?v=M1796661052"></script>
+<script src="visite.js?v=M1796661403"></script>
 <script>
 /* Si un fichier manque, le bouton ne reste pas sur « Chargement ». */
 if(!window.__visite){var b=document.getElementById('enter'),m=document.getElementById('msg');if(b.disabled&&m.hidden){b.textContent='Visite indisponible';m.hidden=false;m.textContent='Les fichiers de la visite n’ont pas pu être chargés. Les œuvres restent visibles sur le site.'}}
