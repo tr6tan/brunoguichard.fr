@@ -113,7 +113,7 @@ if(!LOW)sunPCSS();
 var pr=Math.min(window.devicePixelRatio||1,LOW?1.5:CFG.MAXPR);   /* téléphone : 1,5 pendant les déplacements, l'image est affinée à l'arrêt */
 renderer.setPixelRatio(pr);
 var scene=new THREE.Scene();scene.background=new THREE.Color(0xffffff);
-var cam=new THREE.PerspectiveCamera(CFG.FOV,1,.1,60);cam.rotation.order='YXZ';
+var cam=new THREE.PerspectiveCamera(CFG.FOV,1,.15,48);cam.rotation.order='YXZ';
 var MAXANI=Math.min(LOW?4:16,renderer.capabilities.getMaxAnisotropy());
 var dirty=true;function redraw(){dirty=true}
 
@@ -464,6 +464,7 @@ var FD=D+WALLT,pq=parquet(),floor;
     /* l'occlusion peinte éteint aussi les reflets du vernis : sans cela, le sol reste clair sous les meubles */
     .replace('#include <aomap_fragment>','#include <aomap_fragment>\n#ifdef USE_AOMAP\n reflectedLight.indirectSpecular *= ambientOcclusion; reflectedLight.directSpecular *= ambientOcclusion; reflectedLight.directDiffuse *= mix( 1.0, ambientOcclusion, 0.8 );\n#endif')};
   floor=new THREE.Mesh(g,m);floor.rotation.x=-Math.PI/2;floor.position.set(XMAX/2,0,FD/2);floor.receiveShadow=true;scene.add(floor);floor.updateMatrixWorld();floor.matrixAutoUpdate=false;
+  if(ROOMS.every(function(r,ri){return MODERN(ri)}))floor.visible=false;   /* le béton couvre tout : l'ancien plancher, juste dessous, ne sert plus qu'aux clics (il clignotait au loin) */
   /* Salle 1 : béton ciré posé sur le parquet (même occlusion peinte, coordonnées uv1 de la salle entière) ; une carte de lumière
      ajoute le jour de la verrière, en nappe douce sous l'ouverture. */
   ROOMS.forEach(function(r,ri){if(!MODERN(ri))return;
@@ -584,8 +585,8 @@ CIM.forEach(function(c){
   [[new Wall(x1,zn,-1,0,c.L),zn,-1],[new Wall(x0,zs,1,0,c.L),zs,1]].forEach(function(q){var W=q[0];
     wallFace(W,null,{h:CH-SOC,y0:SOC,modern:.04,cl:.1,cr:.1,pools:poolsAt(W,function(h){return h.wall==='C'&&Math.abs(h.z-q[1])<.02&&h.nz===q[2]&&Math.abs(h.x-c.x)<c.L/2})})});
   var pl=new THREE.Mesh(new THREE.BoxGeometry(c.L-.05,SOC,CT-.05),mGap);pl.position.set(c.x,SOC/2,c.z);pl.receiveShadow=true;scene.add(pl);   /* socle en retrait : la cimaise semble posée sur une ombre */
-  var cap=new THREE.Mesh(new THREE.BoxGeometry(c.L,.02,CT),mCap);cap.position.set(c.x,CH-.01,c.z);cap.castShadow=cap.receiveShadow=true;scene.add(cap);WALLS.push(cap);
-  [x0+.005,x1-.005].forEach(function(x){var e=new THREE.Mesh(new THREE.BoxGeometry(.01,CH-SOC,CT),mCap);e.position.set(x,SOC+(CH-SOC)/2,c.z);e.castShadow=e.receiveShadow=true;scene.add(e);WALLS.push(e)});
+  var cap=new THREE.Mesh(new THREE.BoxGeometry(c.L+.02,.004,CT),mCap);cap.position.set(c.x,CH+.002,c.z);   /* posé sur les faces, sans les recouvrir : plus de clignotement */cap.castShadow=cap.receiveShadow=true;scene.add(cap);WALLS.push(cap);
+  [x0-.005,x1+.005].forEach(function(x){var e=new THREE.Mesh(new THREE.BoxGeometry(.01,CH-SOC,CT),mCap);e.position.set(x,SOC+(CH-SOC)/2,c.z);e.castShadow=e.receiveShadow=true;scene.add(e);WALLS.push(e)});
 });
 /* Mur courbe : deux faces en bandes (40 pans), coordonnées de texture déroulées le long de l'arc pour la lumière ; dessus et bouts blancs */
 (function(){
@@ -603,11 +604,11 @@ CIM.forEach(function(c){
   (function(){var P=[],I=[],k,r1=ri+.025,r2=ro-.025;for(k=0;k<=N;k++){var a=a0+(a1-a0)*k/N,c=Math.cos(a),z=Math.sin(a);P.push(ARC.x+r1*c,0,ARC.z+r1*z,ARC.x+r1*c,SOC,ARC.z+r1*z,ARC.x+r2*c,0,ARC.z+r2*z,ARC.x+r2*c,SOC,ARC.z+r2*z)}
     for(k=0;k<N;k++){var b=k*4;I.push(b,b+4,b+1,b+1,b+4,b+5,b+2,b+3,b+6,b+3,b+7,b+6)}var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();
     var gm=mGap.clone();gm.side=THREE.DoubleSide;var pm=new THREE.Mesh(g,gm);scene.add(pm)})();   /* socle en retrait du mur courbe */
-  var P=[],I=[],k;for(k=0;k<=N;k++){var a=a0+(a1-a0)*k/N;P.push(ARC.x+ri*Math.cos(a),CH,ARC.z+ri*Math.sin(a),ARC.x+ro*Math.cos(a),CH,ARC.z+ro*Math.sin(a))}
+  var P=[],I=[],k;for(k=0;k<=N;k++){var a=a0+(a1-a0)*k/N;P.push(ARC.x+ri*Math.cos(a),CH+.002,ARC.z+ri*Math.sin(a),ARC.x+ro*Math.cos(a),CH+.002,ARC.z+ro*Math.sin(a))}
   for(k=0;k<N;k++){var b=k*2;I.push(b,b+1,b+2,b+1,b+3,b+2)}
   var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();
   var top=new THREE.Mesh(g,mCap);top.castShadow=top.receiveShadow=true;scene.add(top);WALLS.push(top);
-  [a0,a1].forEach(function(a){var e=new THREE.Mesh(new THREE.BoxGeometry(ARC.t,CH-SOC,.01),mCap);e.position.set(ARC.x+ARC.r*Math.cos(a),SOC+(CH-SOC)/2,ARC.z+ARC.r*Math.sin(a));e.rotation.y=-a;e.castShadow=e.receiveShadow=true;scene.add(e)});
+  [[a0,-1],[a1,1]].forEach(function(q){var a=q[0]+q[1]*.005/ARC.r,e=new THREE.Mesh(new THREE.BoxGeometry(ARC.t,CH-SOC,.01),mCap);e.position.set(ARC.x+ARC.r*Math.cos(a),SOC+(CH-SOC)/2,ARC.z+ARC.r*Math.sin(a));e.rotation.y=-a;e.castShadow=e.receiveShadow=true;scene.add(e)});
 })();
 /* embrasures entre les salles : tableaux et linteau lambrissés */
 /* Entrée du musée : le mur ouest de la salle 1 s'ouvre sur un vestibule blanc, fermé au fond par une porte vitrée pleine de jour.
@@ -1381,7 +1382,7 @@ var ENTD=4800,ENTX0=-2.9,ENTX1=1.6,ENTY=-Math.PI/2;
 function s5(x){x=Math.min(1,Math.max(0,x));return x*x*x*(x*(x*6-15)+10)}
 function entPose(t){var u=t/ENTD,w=s5((u-.17)/.83),turn=s5((u-.17)/.42),gl=1-sstep(0,.42,u);
   return{k:Math.min(1,u),x:ENTX0+(ENTX1-ENTX0)*w,ry:ENTY+.3*(1-turn),rx:-.02*(1-turn)+.055*Math.sin(Math.PI*sstep(.42,1,u)),exp:CFG.EXPO*(1+.9*gl*gl)}}
-var LK={ry:0,rx:0,vr:0,vx:0,t:0,on:false},lastPtr=null,hoverTick=0,FADE=$('fade');
+var HQKEEP=!LOW,hqSlow=0,LK={ry:0,rx:0,vr:0,vx:0,t:0,on:false},lastPtr=null,hoverTick=0,FADE=$('fade');
 /* Fiche au survol du cartel : elle se pose sur le coin bas gauche du tableau, avec une courte animation ; un clic l'épingle */
 var LBL={el:$('lbl'),i:-1,pin:-1,v:new V3()};
 function lblShow(i,pin){var h=HANG[i];if(pin)LBL.pin=i;if(LBL.i===i){lblPlace();return}LBL.i=i;var e=LBL.el;e.style.setProperty('--c',h.c);$('lbn').textContent=pad(+h.n);$('lbt').textContent='Sans titre '+h.n;
@@ -1442,9 +1443,12 @@ function loop(now){
   if(ENT){var ep=entPose(now-ENT.t0),ek=ep.k;st.x=ep.x;st.ry=ep.ry;st.rx=ep.rx;renderer.toneMappingExposure=ep.exp;goal.x=st.x;moving=true;
     if(ek>=1){ENT=null;renderer.toneMappingExposure=CFG.EXPO;document.body.classList.remove('entering');wakeUI()}}
   var ps=st.x.toFixed(4)+' '+st.z.toFixed(4)+' '+st.ry.toFixed(5)+' '+st.rx.toFixed(5)+' '+offY.toFixed(1);
-  if(moving||ps!==pose){pose=ps;stillAt=now;if(hq)setHQ(false)}
+  /* machine assez rapide : on garde la haute définition et les ombres fines en mouvement, pour éviter le saut de netteté à chaque arrêt
+     et à chaque départ ; au premier signe de lenteur (4 images lentes de suite), on revient au réglage léger en mouvement */
+  if(moving&&hq&&HQKEEP){if(raw>.022&&raw<.2){if(++hqSlow>=4){HQKEEP=false;setHQ(false)}}else hqSlow=0}
+  if(moving||ps!==pose){pose=ps;stillAt=now;if(hq&&!HQKEEP)setHQ(false)}
   else if(!hq&&now-stillAt>280&&$('intro').hidden){setHQ(true);if(hq)dirty=true;else stillAt=1e15}
-  var qw=moving?0:1;if(SUNQ.value!==qw){SUNQ.value=qw;if(qw)dirty=true}
+  var qw=moving&&!(hq&&HQKEEP)?0:1;if(SUNQ.value!==qw){SUNQ.value=qw;if(qw)dirty=true}
   if(!moving&&!dirty)return;
   var cxp=st.x,czp=st.z;if(patK>.001&&focused>=0){var hp2=HANG[focused],ff=.1*patK;cxp+=(hp2.x-st.x)*ff;czp+=(hp2.z-st.z)*ff}
   cam.position.set(cxp,CFG.EYE,czp);cam.rotation.set(st.rx,st.ry,0);hud();
@@ -1497,7 +1501,7 @@ function applyBake(){
         var bm=new THREE.MeshBasicMaterial({color:om.color.clone().multiply(new THREE.Color().fromArray(CFG.BAKET)),map:om.map,lightMap:t,lightMapIntensity:Math.PI*CFG.BAKEK*(B.Emax||1),   /* PNG = sRGB(E/Emax), E = passe DIFFUSE de Cycles (éclairement / π) */
           envMap:om.envMap||null,combine:THREE.AddOperation,reflectivity:om.envMap?.035:0,polygonOffset:om.polygonOffset,polygonOffsetFactor:om.polygonOffsetFactor,polygonOffsetUnits:om.polygonOffsetUnits});
         bm.userData.paint=om;o.m.material=bm;o.m.userData.baked=true;
-        if(--left===0){BAKED=true;window.__t.bake=performance.now()-T0;redraw()}
+        if(--left===0){BAKED=true;window.__t.bake=performance.now()-T0;try{renderer.compile(scene,cam)}catch(_){}redraw()}
       },undefined,function(){left--});
     });
   }).catch(function(){});
@@ -1513,7 +1517,7 @@ applyBake();
     if(!useMobilier())return;
     [MOBOAK,MOBSTONE].concat(MOBENV).forEach(function(m){if(m&&ENV){m.envMap=MOBMOD.indexOf(m)>=0?ENVM:ENV;m.envMapIntensity=m.userData.env||.5;m.needsUpdate=true}});
     if(!LOW)MOBG.forEach(function(g){patchSunQ(g)});
-    renderer.shadowMap.needsUpdate=true;window.__t.mobilier=performance.now()-T0;redraw();
+    renderer.shadowMap.needsUpdate=true;window.__t.mobilier=performance.now()-T0;try{renderer.compile(scene,cam)}catch(_){}redraw();
   };
   s.onerror=function(){console.warn('Mobilier indisponible : la galerie reste sans meubles')};
   document.head.appendChild(s);
