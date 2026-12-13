@@ -122,14 +122,19 @@ var dirty=true;function redraw(){dirty=true}
 
 /* ================= OUTILS DE GÉOMÉTRIE ================= */
 var batch={};
-function put(name,geo,m){var g=geo.index?geo.toNonIndexed():geo;if(g!==geo)geo.dispose();if(m)g.applyMatrix4(m);(batch[name]||(batch[name]=[])).push(g)}
+/* LIFT : pendant la construction d'un tableau, on note où ses pièces (cadre, chants, ombre) tombent dans chaque lot fusionné,
+   pour pouvoir l'avancer seul au survol sans casser la fusion */
+var LIFT=null,FGEN={},FMESH={};
+function put(name,geo,m){var g=geo.index?geo.toNonIndexed():geo;if(g!==geo)geo.dispose();if(m)g.applyMatrix4(m);var b=batch[name]||(batch[name]=[]);
+  if(LIFT){var off=0,j,c=g.attributes.position.count;for(j=0;j<b.length;j++)off+=b[j].attributes.position.count;var r=LIFT.r[name];if(!r)LIFT.r[name]={g:(FGEN[name]||0)+1,s:off,e:off+c};else r.e=off+c}
+  b.push(g)}
 function merge(list){
   var n=0,i;for(i=0;i<list.length;i++)n+=list[i].attributes.position.count;
   var P=new Float32Array(n*3),N=new Float32Array(n*3),U=new Float32Array(n*2),C=new Uint8Array(n*3).fill(255),o=0;
   for(i=0;i<list.length;i++){var g=list[i],c=g.attributes.position.count;P.set(g.attributes.position.array,o*3);N.set(g.attributes.normal.array,o*3);if(g.attributes.uv)U.set(g.attributes.uv.array,o*2);if(g.attributes.color)C.set(g.attributes.color.array,o*3);o+=c;g.dispose()}
   var out=new THREE.BufferGeometry();out.setAttribute('position',new THREE.BufferAttribute(P,3));out.setAttribute('normal',new THREE.BufferAttribute(N,3));out.setAttribute('uv',new THREE.BufferAttribute(U,2));out.setAttribute('color',new THREE.BufferAttribute(C,3,true));return out;
 }
-function flush(name,mat,cast,recv){if(!batch[name])return null;var m=new THREE.Mesh(merge(batch[name]),mat);m.castShadow=!!cast;m.receiveShadow=recv!==false;m.matrixAutoUpdate=false;scene.add(m);delete batch[name];return m}
+function flush(name,mat,cast,recv){if(!batch[name])return null;var m=new THREE.Mesh(merge(batch[name]),mat);FGEN[name]=(FGEN[name]||0)+1;FMESH[name+'#'+FGEN[name]]=m;m.castShadow=!!cast;m.receiveShadow=recv!==false;m.matrixAutoUpdate=false;scene.add(m);delete batch[name];return m}
 function T(x,y,z){return new M4().makeTranslation(x,y,z)}
 /* Repère d'un mur : s le long du mur (vers la droite quand on le regarde), y vers le haut, o vers l'intérieur de la salle */
 function Wall(ox,oz,ux,uz,L){this.ox=ox;this.oz=oz;this.ux=ux;this.uz=uz;this.nx=-uz;this.nz=ux;this.L=L;
@@ -882,8 +887,8 @@ var shadowTex=(function(){ /* carte alpha : ombre de contact serrée et pénombr
 /* Cartels : carton plume de 5 mm contrecollé d'un papier mat blanc neutre, 9 x 4,5 cm. Règle d'accrochage : à droite du tableau,
    à 17 cm du bord extérieur du cadre, le bas du carton aligné sur le bas du cadre.
    Une seule fonction dessine le cartel du mur (atlas) et celui qui sort du mur au survol : même mise en page, au millimètre. */
-var CART={w:.11,h:.045,t:.0002,gap:.17,y:1.4,cols:4,rows:Math.ceil(POS.length/4)};
-var CCW=LOW?400:640,CCH=Math.round(CCW*CART.h/CART.w);
+var CART={w:.30,h:.17,t:.0002,gap:.12,y:1.4,cols:4,rows:Math.ceil(POS.length/4)};   /* texte mural : 30 x 17 cm, à 12 cm du cadre */
+var CCW=LOW?512:768,CCH=Math.round(CCW*CART.h/CART.w);
 var atlas=cv(CCW*CART.cols,CCH*CART.rows),ag=atlas.getContext('2d');ag.clearRect(0,0,atlas.width,atlas.height);
 var FIBRE=(function(){ /* grain du papier : mouchetis et fibres courtes, à peine visibles */
   var c=cv(160,160),g=c.getContext('2d'),im=g.createImageData(160,160),d=im.data,r=424242,i;
@@ -893,12 +898,17 @@ var FIBRE=(function(){ /* grain du papier : mouchetis et fibres courtes, à pein
   return c})();
 /* Lettrage vinyle mat découpé, posé à même le mur (usage des galeries blanches) : trois lignes au même corps, interligne serré,
    la ligne de pied sur le bas du cadre. Dessiné en blanc sur fond transparent : sert de masque à une encre gris anthracite. */
+/* Texte mural (13/12/2026) : le titre en grand, lisible de loin, comme les textes muraux des musées ; nom et technique en petit dessous.
+   Le pied du texte est sur le bas du cadre. Blanc sur transparent : masque d'une encre gris anthracite. */
 function drawVinyl(g,x,y,Wp,n){
-  var u=Wp/(CART.w*1000),F='"Helvetica Neue","Neue Haas Grotesk Text Pro",Helvetica,Arial,"Liberation Sans",sans-serif',sz=(4.6*u).toFixed(2);
-  g.save();g.translate(x,y);g.fillStyle='#fff';g.textAlign='left';g.textBaseline='alphabetic';
-  g.font='500 '+sz+'px '+F;g.fillText('Bruno Guichard',1.5*u,30*u);
-  g.font='italic 400 '+sz+'px '+F;g.fillText('Sans titre '+n,1.5*u,36.4*u);
-  g.font='400 '+sz+'px '+F;g.fillText('Peinture',1.5*u,42.8*u);
+  var u=Wp/(CART.w*1000),Hp=Wp*CART.h/CART.w,F='"Helvetica Neue","Neue Haas Grotesk Text Pro",Helvetica,Arial,"Liberation Sans",sans-serif',em=56*u,sz=17*u,w;
+  g.save();g.translate(x,y);g.fillStyle='#fff';g.textAlign='left';g.textBaseline='alphabetic';if('letterSpacing' in g)g.letterSpacing=(-.012*em).toFixed(2)+'px';
+  g.font='500 '+em.toFixed(2)+'px '+F;w=Math.max(g.measureText('Sans titre').width,g.measureText(String(n)).width);if(w>Wp-4*u){em*=(Wp-4*u)/w;g.font='500 '+em.toFixed(2)+'px '+F}
+  var b4=Hp-2*u,b3=b4-sz*1.35,b2=b3-sz*.72-15*u,b1=b2-em*1.02;
+  g.fillText('Sans titre',1.5*u,b1);g.fillText(String(n),1.5*u,b2);
+  if('letterSpacing' in g)g.letterSpacing='0px';
+  g.font='500 '+sz.toFixed(2)+'px '+F;g.fillText('Bruno Guichard',1.5*u,b3);
+  g.font='400 '+sz.toFixed(2)+'px '+F;g.fillText('Peinture',1.5*u,b4);
   g.restore();
 }
 function drawCartel(g,x,y,Wp,n){
@@ -959,7 +969,9 @@ function paintRelief(m){
 }
 var lookM=new M4(),upV=new V3(0,1,0);
 var cartHits=[],cartM=[],HITMAT=new THREE.MeshBasicMaterial({visible:false});
+var LIFTS=[];
 HANG.forEach(function(h,i){
+  LIFT={i:i,r:{}};
   var W=new Wall(h.x,h.z,h.nz,-h.nx,1),base=new M4().multiplyMatrices(W.m,T(0,CFG.MID,0)),th=.032,style=FRAMES[i%FRAMES.length],cad=cadreOf(base,h,style,i),sp=cad||frameSpec(style,th);
   /* châssis : chants de toile ; nu, 5 mm de jour derrière ; encadré, il repose au fond de la caisse */
   if(!cad){put('edge',shadeZ(new THREE.BoxGeometry(h.pw,h.ph,th),sp.P?sp.back:.72,sp.P?(sp.back<.5?.8:1):1),new M4().multiplyMatrices(base,T(0,0,sp.zc+th/2)));frameOf(base,h,sp,i);}
@@ -968,6 +980,7 @@ HANG.forEach(function(h,i){
   /* face peinte : image affichée telle quelle, sans éclairage ni tone mapping */
   var mat=new THREE.MeshBasicMaterial({color:new THREE.Color(h.bg),toneMapped:false});paintRelief(mat);
   var m=new THREE.Mesh(new THREE.PlaneGeometry(h.pw,h.ph),mat);m.applyMatrix4(new M4().multiplyMatrices(base,T(0,0,sp.zc+th+.0008)));m.updateMatrixWorld();m.matrixAutoUpdate=false;m.userData.i=i;scene.add(m);picks.push(m);
+  LIFT.face=m;LIFT.base=m.matrix.clone();LIFTS[i]=LIFT;LIFT=null;
   works.push({h:h,mat:mat,lo:null,hi:null,state:0});
   /* cartel */
   var cx=(i%CART.cols)*CCW,cy=Math.floor(i/CART.cols)*CCH,fx=(typeof sp!=='undefined'&&sp&&sp.ext)||0;   /* fx : largeur réelle du cadre au-delà de la toile */
@@ -975,10 +988,12 @@ HANG.forEach(function(h,i){
   var cs=h.pw/2+fx+CART.gap+CART.w/2,cyy=CFG.MID-h.ph/2-fx+CART.h/2,cm;
   if(h.arc!=null){var rf=ARC.r-ARC.t/2-.0015,ta=h.arc+cs/rf;cm=new M4().multiplyMatrices(new Wall(ARC.x+rf*Math.cos(ta),ARC.z+rf*Math.sin(ta),-Math.sin(ta),Math.cos(ta),1).m,T(0,cyy,0))}   /* le lettrage suit la courbure du mur */
   else cm=new M4().multiplyMatrices(W.m,T(cs,cyy,0));cartM[i]=cm;
-  var vg=new THREE.PlaneGeometry(CART.w,CART.h),vu=vg.attributes.uv,q=[cx/atlas.width,1-(cy+CCH)/atlas.height,(cx+CCW)/atlas.width,1-cy/atlas.height];
+  var vg=new THREE.PlaneGeometry(CART.w,CART.h,h.arc!=null?16:1,1),vu=vg.attributes.uv,vp=vg.attributes.position;
+  if(h.arc!=null)for(var kk=0;kk<vp.count;kk++){var xx=vp.getX(kk);vp.setZ(kk,xx*xx/(2*(ARC.r-ARC.t/2)))}   /* sur le mur courbe, le lettrage épouse la courbure */
+  var q=[cx/atlas.width,1-(cy+CCH)/atlas.height,(cx+CCW)/atlas.width,1-cy/atlas.height];
   for(var k=0;k<vu.count;k++)vu.setXY(k,q[0]+vu.getX(k)*(q[2]-q[0]),q[1]+vu.getY(k)*(q[3]-q[1]));
   put('cartel',vg,new M4().multiplyMatrices(cm,T(0,0,.0006)));   /* film vinyle : 0,1 mm, à fleur du mur */
-  var hit=new THREE.Mesh(new THREE.PlaneGeometry(.26,.14),HITMAT);hit.applyMatrix4(new M4().multiplyMatrices(cm,T(0,0,CART.t+.002)));hit.updateMatrixWorld();hit.matrixAutoUpdate=false;hit.userData.c=i;scene.add(hit);cartHits.push(hit);
+  var hit=new THREE.Mesh(new THREE.PlaneGeometry(CART.w+.04,CART.h+.04),HITMAT);hit.applyMatrix4(new M4().multiplyMatrices(cm,T(0,0,CART.t+.002)));hit.updateMatrixWorld();hit.matrixAutoUpdate=false;hit.userData.c=i;scene.add(hit);cartHits.push(hit);
   if(SPOTS){
   /* spot sur rail */
   var o=SPOT.o,sm=MODERN(h.room)?'black':'trim',hp=new V3(h.x+h.nx*o,MODERN(h.room)?H-.063:H-.035,h.z+h.nz*o),tg=new V3(h.x,CFG.MID+.1,h.z);
@@ -1002,6 +1017,25 @@ flush('shadow',mShadow,false,false);
 /* papier mat éclairé comme le mur ; la part émise tient lieu du faisceau du spot (peint sur le mur, absent des lumières réelles) */
 /* encre du vinyle : anthracite mat satiné, éclairée comme le mur */
 flush('cartel',new THREE.MeshStandardMaterial({color:0x2c2c2b,alphaMap:cartelTex,transparent:true,depthWrite:false,roughness:.6,metalness:0,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),false,true);
+/* Survol d'un tableau : il s'avance d'un centimètre et grandit de 3 %, son ombre s'élargit sur le mur.
+   On déplace seulement ses sommets dans les lots fusionnés (plages notées par LIFT) et la matrice de sa toile. */
+LIFTS.forEach(function(L){var k,r,m,a;L.parts=[];for(k in L.r){r=L.r[k];m=FMESH[k+'#'+r.g];if(!m||k==='cartel')continue;a=m.geometry.attributes.position;
+  L.parts.push({a:a,s:r.s,e:r.e,o:a.array.slice(r.s*3,r.e*3),sh:k==='shadow'})}});
+var HOV={i:-1,k:0,want:-1},liftM=new M4(),liftS=new M4();
+function liftMat(out,h,sc,d){return out.makeTranslation(h.x+h.nx*d,CFG.MID,h.z+h.nz*d).multiply(liftS.makeScale(sc,sc,sc)).multiply(liftM.makeTranslation(-h.x,-CFG.MID,-h.z))}
+function liftApply(i,k){var L=LIFTS[i],h=HANG[i];if(!L)return;
+  var A=liftMat(new M4(),h,1+.03*k,.012*k),S=liftMat(new M4(),h,1+.06*k,0);
+  L.parts.forEach(function(p){var M=p.sh?S:A,e=M.elements,o=p.o,ar=p.a.array,b=p.s*3,n=o.length,q,x,y,z;
+    for(q=0;q<n;q+=3){x=o[q];y=o[q+1];z=o[q+2];ar[b+q]=e[0]*x+e[4]*y+e[8]*z+e[12];ar[b+q+1]=e[1]*x+e[5]*y+e[9]*z+e[13];ar[b+q+2]=e[2]*x+e[6]*y+e[10]*z+e[14]}
+    if(p.a.addUpdateRange)p.a.addUpdateRange(b,n);p.a.needsUpdate=true});
+  L.face.matrix.multiplyMatrices(A,L.base);L.face.matrixWorldNeedsUpdate=true;L.face.updateMatrixWorld(true);
+}
+function hovStep(dt){
+  if(HOV.want!==HOV.i&&HOV.k<.01){if(HOV.i>=0)liftApply(HOV.i,0);HOV.i=HOV.want;HOV.k=0}
+  if(HOV.i<0)return false;
+  var t=HOV.want===HOV.i?1:0,pk=HOV.k;HOV.k+=(t-HOV.k)*(reduce?1:1-Math.exp(-dt*16));if(Math.abs(t-HOV.k)<.003)HOV.k=t;
+  if(HOV.k===pk)return false;liftApply(HOV.i,ease(HOV.k));if(HOV.k===0&&t===0)HOV.i=-1;return true;
+}
 /* plus d'ombre de carton : le vinyle est à fleur du mur. L'étiquette agrandie au survol (ci-dessous) reste inactive : popWant vaut toujours -1. */
 function cartMat(t){return new THREE.MeshStandardMaterial({map:t,roughness:.86,metalness:0,vertexColors:true})}
 
@@ -1353,12 +1387,12 @@ canvas.addEventListener('pointermove',function(e){
   if(!hoverQ||Math.hypot(dx,dy)>0)hoverQ={x:e.clientX,y:e.clientY};lastPtr={x:e.clientX,y:e.clientY};
   if(!down&&(!window.__lastMv||Math.hypot(e.clientX-window.__lastMv[0],e.clientY-window.__lastMv[1])>8)){window.__lastMv=[e.clientX,e.clientY];wake()}
 });
-canvas.addEventListener('pointerleave',function(){hoverQ=null;lastPtr=null;popWant=-1;MARK.want=0;redraw()});
+canvas.addEventListener('pointerleave',function(){hoverQ=null;lastPtr=null;popWant=-1;HOV.want=-1;MARK.want=0;redraw()});
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
 function pick(cx,cy){
   var r=canvas.getBoundingClientRect();ndc.set((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height)*2+1);ray.setFromCamera(ndc,cam);
   userAct();var hs=ray.intersectObjects(picks.concat([floor],cartHits,WALLS),false),h=hs[0];if(!h||WALLS.indexOf(h.object)>=0)return;hideHint();MARK.want=0;
-  if(h.object.userData.c!==undefined){var ci=h.object.userData.c;if(focused!==ci)focus(ci);lblShow(ci,true);return}   /* clic sur le cartel : on rejoint le tableau et la fiche reste affichée */
+  if(h.object.userData.c!==undefined){var ci=h.object.userData.c;if(focused!==ci)focus(ci);return}   /* clic sur le texte mural : on rejoint le tableau */
   if(h.object===floor){release();var c=clampPos(h.point.x,h.point.z,h.point.x);if(walkable(c[0],c[1]))flyTo(route(st.x,st.z,c[0],c[1]),null)}
   else focus(h.object.userData.i);
 }
@@ -1450,12 +1484,13 @@ function loop(now){
       if(walkable(qx,qz)&&Math.hypot(qx-st.x,qz-st.z)>.6){if(MARK.vis<.05)MARK.m.position.set(qx,.006,qz);MARK.t=[qx,qz];MARK.want=1}}
     var hv=hf&&WALLS.indexOf(hf.object)<0&&hf.object!==floor?hf:null,ni=(hv&&!tw&&!(down&&drag))?(hv.object===popMesh?popI:(hv.object.userData.c!==undefined?hv.object.userData.c:-1)):-1;
     canvas.style.cursor=(hv&&!tw&&!(down&&drag))?'zoom-in':'';popWant=-1;
-    var ci=(hv&&!tw&&!(down&&drag)&&hv.object.userData.c!==undefined)?hv.object.userData.c:-1;if(ci>=0)lblShow(ci);else lblHide(false);
+    HOV.want=(hv&&!tw&&!(down&&drag)&&!COARSE)?(hv.object.userData.i!==undefined?hv.object.userData.i:(hv.object.userData.c!==undefined?hv.object.userData.c:-1)):-1;
     hoverQ=null;
   }
   if(moving&&lastPtr&&++hoverTick%3===0)hoverQ={x:lastPtr.x,y:lastPtr.y};   /* la vue bouge sous un curseur immobile : on revise le repère */
   if(LBL.i>=0)lblPlace();
   if(popStep(dt))moving=true;
+  if(hovStep(dt))dirty=true;
   /* Patience : à l'arrêt devant un tableau, la caméra s'en approche très lentement (jusqu'à 10 % de la distance) */
   var pw=(focused>=0&&labelI<0&&!tw&&!reduce&&!COMFORT&&now-idleAt>4000)?1:0;
   patK+=(pw-patK)*(1-Math.exp(-dt*(pw?.12:6)));if(Math.abs(pw-patK)<.003)patK=pw;
@@ -1577,6 +1612,6 @@ btn.onclick=function(){
 };
 if(/[?&]entrer\b/.test(location.search))btn.onclick();
 
-window.__visite={mark:MARK,walls:WALLS,entPose:entPose,get ent(){return ENT},labelFov:labelFov,focusLabel:focusLabel,get zoomK(){return zoomK},bake:setBake,get baked(){return BAKED},relief:RELIEF,flushHi:function(){tw=null;while(applyHi());redraw()},sunQ:SUNQ,cartHits:cartHits,pop:function(i){popWant=i;redraw()},get patK(){return patK},wake:wake,cfg:CFG,st:st,hang:HANG,works:works,focus:focus,step:step,route:route,viewOf:viewOf,walkable:walkable,makePath:makePath,clampPos:clampPos,renderer:renderer,scene:scene,cam:cam,ready:READY,stats:stats,redraw:redraw,get pr(){return pr},get hq(){return hq},low:LOW,hqRatio:hqRatio,get tw(){return tw},get focused(){return focused},get auto(){return auto},setAuto:setAuto,sun:sun};
+window.__visite={hov:HOV,liftApply:liftApply,mark:MARK,walls:WALLS,entPose:entPose,get ent(){return ENT},labelFov:labelFov,focusLabel:focusLabel,get zoomK(){return zoomK},bake:setBake,get baked(){return BAKED},relief:RELIEF,flushHi:function(){tw=null;while(applyHi());redraw()},sunQ:SUNQ,cartHits:cartHits,pop:function(i){popWant=i;redraw()},get patK(){return patK},wake:wake,cfg:CFG,st:st,hang:HANG,works:works,focus:focus,step:step,route:route,viewOf:viewOf,walkable:walkable,makePath:makePath,clampPos:clampPos,renderer:renderer,scene:scene,cam:cam,ready:READY,stats:stats,redraw:redraw,get pr(){return pr},get hq(){return hq},low:LOW,hqRatio:hqRatio,get tw(){return tw},get focused(){return focused},get auto(){return auto},setAuto:setAuto,sun:sun};
 }catch(e){console.error(e);fail('Une erreur est survenue pendant la préparation de la visite. Les œuvres restent visibles sur le site.')}
 })();
