@@ -33,6 +33,9 @@ var CFG={
   BAKEK:6.4,        /* étalonnage de la lumière précalculée */
   BAKET:[.94,.98,1.06]   /* balance des blancs de la lumière précalculée : neutralise la chaleur des spots et du soleil */
 };
+/* Éclairage : jour des verrières, avec un appoint discret de lèche-murs en fente de plafond (piste « jour », choisie le 13/12/2026).
+   Plus de spot par tableau. Pour comparer : visite.html?lumiere=actuel (30 spots, ancien éclairage) | velum | murs. */
+var PISTE=(location.search.match(/[?&]lumiere=(\w+)/)||[])[1]||'jour',SPOTS=PISTE==='actuel';
 var H=CFG.H,D=CFG.D,ROOMS=CFG.ROOMS,DZ=CFG.DOOR,DH=CFG.DOORH,AX=(DZ[0]+DZ[1])/2,WALLT=.42;
 var XMAX=ROOMS[ROOMS.length-1][1];
 var PART=[];for(var pi=0;pi<ROOMS.length-1;pi++)PART.push([ROOMS[pi][1],ROOMS[pi+1][0]]);
@@ -538,7 +541,7 @@ function dado(W,s0,s1){
   for(var i=0;i<n;i++){var a=s0+gap+i*(pw+gap);ring(W,a,a+pw,.3,CHY-.1,.03,.014)}
 }
 function crown(W){sweep(W,CORNICE,0,W.L,H,null,1,1);sweep(W,RAIL,0,W.L,RAILY,null,1,1)}
-var poolsOf=function(W,room,wall){return HANG.filter(function(h){return h.room===room&&h.wall===wall}).map(function(h){return{s:W.s(h.x,h.z),y:CFG.MID}})};
+var poolsOf=function(W,room,wall){if(!SPOTS)return[];return HANG.filter(function(h){return h.room===room&&h.wall===wall}).map(function(h){return{s:W.s(h.x,h.z),y:CFG.MID}})};
 
 /* Salle contemporaine : plinthe en creux (joint d'ombre de 12 mm au pied du mur), pas de corniche ni de lambris */
 function reveal(W,s0,s1){if(s1-s0>.02)lbox(W,'gap',s0,s1,0,.012,0,.0015)}
@@ -566,7 +569,7 @@ ROOMS.forEach(function(r,ri){
   if(last)da(W,0,D);else if(mo){reveal(W,0,DZ[0]);reveal(W,DZ[1],D)}else{dado(W,0,DZ[0]-CW);dado(W,DZ[1]+CW,D);casing(W,DZ[0],DZ[1],DH,CW,.03)}
   /* rail d'éclairage et rosace ; salle contemporaine : rail noir en U de 35 mm, suspendu à 30 mm du plafond par des tiges */
   var o=SPOT.o,y=H-.02,t=.034;
-  if(mo){var ty=H-.048,tt=.035,rl=[[(x0+x1)/2,o,L-2*o+tt,tt],[(x0+x1)/2,D-o,L-2*o+tt,tt],[x0+o,D/2,tt,D-2*o],[x1-o,D/2,tt,D-2*o]];
+  if(!SPOTS){}else if(mo){var ty=H-.048,tt=.035,rl=[[(x0+x1)/2,o,L-2*o+tt,tt],[(x0+x1)/2,D-o,L-2*o+tt,tt],[x0+o,D/2,tt,D-2*o],[x1-o,D/2,tt,D-2*o]];
     rl.forEach(function(q){put('black',new THREE.BoxGeometry(q[2],.03,q[3]),T(q[0],ty,q[1]));
       var n=Math.max(2,Math.round(Math.max(q[2],q[3])/1.6)),k;for(k=0;k<=n;k++){var f=k/n,px=q[2]>q[3]?q[0]-q[2]/2+.1+f*(q[2]-.2):q[0],pz=q[2]>q[3]?q[1]:q[1]-q[3]/2+.1+f*(q[3]-.2);
         put('black',new THREE.CylinderGeometry(.003,.003,.033,6),T(px,H-.0165,pz));put('black',new THREE.CylinderGeometry(.014,.014,.004,12),T(px,H-.002,pz))}});
@@ -578,7 +581,7 @@ ROOMS.forEach(function(r,ri){
 });
 /* ================= CIMAISES ET MUR COURBE ================= */
 /* Cimaises libres de 3,6 m : deux faces enduites (même lumière peinte que les murs, puis précalculée), chants et dessus blancs, plinthe en creux */
-function poolsAt(W,test){return HANG.filter(test).map(function(h){return{s:W.s(h.x,h.z),y:CFG.MID}})}
+function poolsAt(W,test){if(!SPOTS)return[];return HANG.filter(test).map(function(h){return{s:W.s(h.x,h.z),y:CFG.MID}})}
 var mCap=new THREE.MeshStandardMaterial({color:0xf2f2f0,roughness:.9,metalness:0});mats.push(mCap);
 var RA=.015;   /* arêtes des cimaises et du mur courbe adoucies au rayon de 15 mm, comme un enduit sur cornière arrondie */
 CIM.forEach(function(c){
@@ -976,6 +979,7 @@ HANG.forEach(function(h,i){
   for(var k=0;k<vu.count;k++)vu.setXY(k,q[0]+vu.getX(k)*(q[2]-q[0]),q[1]+vu.getY(k)*(q[3]-q[1]));
   put('cartel',vg,new M4().multiplyMatrices(cm,T(0,0,.0006)));   /* film vinyle : 0,1 mm, à fleur du mur */
   var hit=new THREE.Mesh(new THREE.PlaneGeometry(.26,.14),HITMAT);hit.applyMatrix4(new M4().multiplyMatrices(cm,T(0,0,CART.t+.002)));hit.updateMatrixWorld();hit.matrixAutoUpdate=false;hit.userData.c=i;scene.add(hit);cartHits.push(hit);
+  if(SPOTS){
   /* spot sur rail */
   var o=SPOT.o,sm=MODERN(h.room)?'black':'trim',hp=new V3(h.x+h.nx*o,MODERN(h.room)?H-.063:H-.035,h.z+h.nz*o),tg=new V3(h.x,CFG.MID+.1,h.z);
   if(h.wall==='C'||h.wall==='A'){var ra=Math.atan2(h.nz,-h.nx);   /* rail de 1 m parallèle à la cimaise, suspendu par deux tiges */
@@ -987,6 +991,7 @@ HANG.forEach(function(h,i){
   put(sm,new THREE.CylinderGeometry(.033,.03,.13,20,1).rotateX(Math.PI/2),lookM.clone());
   put(sm,new THREE.CylinderGeometry(.036,.036,.012,20,1).rotateX(Math.PI/2).translate(0,0,.066),lookM.clone());
   put('lens',new THREE.CircleGeometry(.027,20).translate(0,0,.0725),lookM.clone());
+  }
 });
 var cartelTex=tex(atlas,false);cartelTex.anisotropy=MAXANI;
 
@@ -1503,19 +1508,41 @@ var READY=performance.now()-T0;
    lumière peinte reçoit son éclairement précalculé, et n'est plus éclairée par les lumières de la scène : le calcul est fait d'avance,
    le coût à l'écran est nul. Les surfaces sont reconnues dans l'ordre de l'export (v3/outils/export_bake.js). */
 var BAKED=false;
+/* Piste « velum » : toile tendue diffusante, lés de 3,75 m à joints presque invisibles */
+function velumMat(om){
+  var w=1200,h=560,c=cv(w,h),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.fillStyle='rgba(120,124,130,.07)';
+  for(var x=3.75;x<30;x+=3.75)g.fillRect(x/30*w-1,0,2,h);
+  var e=.6*40,col='60,64,70';grad(g,0,0,0,e,col,.18,w,h);grad(g,0,h,0,h-e,col,.18,w,h);grad(g,0,0,e,0,col,.18,w,h);grad(g,w,0,w-e,0,col,.18,w,h);
+  return new THREE.MeshBasicMaterial({color:new THREE.Color(.97,.975,.99),map:tex(c),side:THREE.DoubleSide});
+}
+/* Pistes « murs » et « jour » : fentes lumineuses du plafond, au droit des lèche-murs précalculés (v3/bake/bake.py, groupe L) */
+if(PISTE==='murs'||PISTE==='jour')(function(){
+  var mS=new THREE.MeshBasicMaterial({color:PISTE==='jour'?new THREE.Color(1.6,1.6,1.65):new THREE.Color(3,3,3.05),toneMapped:false}),mG=new THREE.MeshBasicMaterial({color:0xa4a6a9});
+  function slot(cx,cz,tx,tz,L,off){var x=cx+tx*off,z=cz+tz*off,ry=Math.atan2(tz,tx);
+    var a=new THREE.Mesh(new THREE.PlaneGeometry(L,.08).rotateX(Math.PI/2),mS);a.position.set(x,H-.004,z);a.rotation.y=-ry+Math.PI/2;scene.add(a);
+    var b=new THREE.Mesh(new THREE.PlaneGeometry(L+.03,.1).rotateX(Math.PI/2),mG);b.position.set(x,H-.002,z);b.rotation.y=-ry+Math.PI/2;scene.add(b)}
+  slot(XMAX/2,0,0,1,XMAX-.6,.7);slot(XMAX/2,D,0,-1,XMAX-.6,.7);slot(0,D/2,1,0,D-.6,.7);slot(XMAX,D/2,-1,0,D-.6,.7);
+  CIM.forEach(function(c){slot(c.x,c.z-CT/2,0,-1,c.L,1);slot(c.x,c.z+CT/2,0,1,c.L,1)});
+  /* mur courbe : fente en arc continu, à 1 m de chaque face */
+  [ARC.r-ARC.t/2-1,ARC.r+ARC.t/2+1].forEach(function(R){
+    [[mG,.05,.002],[mS,.04,.004]].forEach(function(q){var g=new THREE.RingGeometry(R-q[1],R+q[1],96,1,ARC.a0,ARC.a1-ARC.a0).rotateX(Math.PI/2);
+      var m=new THREE.Mesh(g,q[0]);m.position.set(ARC.x,H-q[2],ARC.z);scene.add(m)})});
+})();
 function applyBake(){
   if(!CFG.BAKE||isFile||!window.fetch)return;
-  fetch('lumiere/bake/bake.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(B){
+  var BD=PISTE==='jour'?'lumiere/bake/':'lumiere/pistes/'+PISTE+'/';
+  fetch(BD+'bake.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(B){
     var list=[],k=0;scene.traverse(function(m){if(m.isMesh&&m.material&&m.material.lightMap&&!m.userData.baked){
       var n=new V3();if(m.geometry.attributes.normal)n.fromBufferAttribute(m.geometry.attributes.normal,0).applyMatrix3(new THREE.Matrix3().getNormalMatrix(m.matrixWorld)).normalize();else n.set(0,0,1);
       list.push({m:m,name:(n.y>.9?'sol':(n.y<-.9?'plafond':'mur'))+'_'+(k++)})}});
     var byName={};(B.surfaces||[]).forEach(function(q){byName[q.nom||q.name]=q});
     var todo=list.filter(function(o){return byName[o.name]}),left=todo.length;if(!left)return;
     todo.forEach(function(o){
-      new THREE.TextureLoader().load('lumiere/bake/'+o.name+'.png?v='+(B.version||B.Emax),function(t){
+      new THREE.TextureLoader().load(BD+o.name+'.png?v='+(B.version||B.Emax),function(t){
         t.colorSpace=THREE.SRGBColorSpace;t.flipY=true;var om=o.m.material;t.channel=om.lightMap.channel||0;
         var bm=new THREE.MeshBasicMaterial({color:om.color.clone().multiply(new THREE.Color().fromArray(CFG.BAKET)),map:om.map,lightMap:t,lightMapIntensity:Math.PI*CFG.BAKEK*(B.Emax||1),   /* PNG = sRGB(E/Emax), E = passe DIFFUSE de Cycles (éclairement / π) */
           envMap:om.envMap||null,combine:THREE.AddOperation,reflectivity:om.envMap?.035:0,polygonOffset:om.polygonOffset,polygonOffsetFactor:om.polygonOffsetFactor,polygonOffsetUnits:om.polygonOffsetUnits});
+        if(PISTE==='velum'&&o.name.indexOf('plafond')===0)bm=velumMat(om);   /* plafond lumineux : il émet, il ne reçoit pas */
         bm.userData.paint=om;o.m.material=bm;o.m.userData.baked=true;
         if(--left===0){BAKED=true;window.__t.bake=performance.now()-T0;try{renderer.compile(scene,cam)}catch(_){}redraw()}
       },undefined,function(){left--});

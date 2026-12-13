@@ -1,11 +1,11 @@
 {
- "Emax": 0.97918701171875,
+ "Emax": 1.4811248779296875,
  "poids": {
-  "A": 2.0,
-  "B": 3.0,
-  "C": 0.5
+  "A": 4.5,
+  "B": 4,
+  "L": 0.3
  },
- "unites": "éclairement diffus Cycles (passe DIFFUSE direct+indirect, sans couleur) ; A = émission force 1, B = soleil 1 W/m², C = spots 100 W ; PNG = sRGB(E/Emax)",
+ "version": "20261213220349",
  "surfaces": [
   {
    "nom": "sol_0",
@@ -77,6 +77,5 @@
    "largeur": 219,
    "hauteur": 113
   }
- ],
- "version": "20261207185117"
+ ]
 }
