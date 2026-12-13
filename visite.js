@@ -43,8 +43,10 @@ var PART=[];for(var pi=0;pi<ROOMS.length-1;pi++)PART.push([ROOMS[pi][1],ROOMS[pi
 function MODERN(ri){return true}
 var ENTREE=true;   /* salle 1 : ouverture sur un vestibule d'entrée (sinon porte fermée affleurante) */
 function roomAt(x){for(var i=0;i<ROOMS.length;i++)if(x<ROOMS[i][1]+.2)return i;return ROOMS.length-1}
-/* verrière de chaque salle : centre, ouverture (m), profondeur du puits, travées ; elle reste à l'intérieur du cadre des rails */
-var SKYS=[[{x:7.5,z:7,w:5.5,d:2.6,h:.6,nx:5,nz:2},{x:15,z:7,w:5.5,d:2.6,h:.6,nx:5,nz:2},{x:22.5,z:7,w:5.5,d:2.6,h:.6,nx:5,nz:2}]];   /* trois verrières par salle */
+/* verrière de chaque salle : centre, ouverture au plafond (m), profondeur du puits, évasement (retrait du vitrage de chaque côté), travées ; elle reste à l'intérieur du cadre des rails */
+/* fente du lèche-mur (pistes jour et murs) : axe à off m des murs, largeur w, gorge creuse de d au-dessus du plafond */
+var SLOT={off:.7,w:.15,d:.3};
+var SKYS=[[{x:7.5,z:7,w:5.5,d:2.6,h:1.4,sp:.45,nx:5,nz:2},{x:15,z:7,w:5.5,d:2.6,h:1.4,sp:.45,nx:5,nz:2},{x:22.5,z:7,w:5.5,d:2.6,h:1.4,sp:.45,nx:5,nz:2}]];   /* trois verrières par salle */
 /* x, z, longueur, largeur (emprise d'évitement), modèle, rotation autour de y (radians, facultative) */
 var BENCH=[[12,12.75,1.9,.5,'monolithe'],[26.6,12.1,1.58,1.58,'longue',2.36],[24.2,12.9,.4,.34,'tabouret',.35],[4.4,12.8,.4,.34,'tabouret',-.5],[1.1,13.0,.9,.9,'olivier',Math.PI],
   [11.6,3.5,1.7,.5,'pierre'],[28.9,1.1,.9,.9,'olivier',1.9],[19.6,9.9,1.6,.42,'chene']];
@@ -503,28 +505,36 @@ ROOMS.forEach(function(r){
   var m=new THREE.MeshStandardMaterial({color:MODERN(ROOMS.indexOf(r))?0xf6f7f8:0xf3f7ff,roughness:1,aoMap:tex(ca),lightMap:tex(cl),lightMapIntensity:Math.PI});m.shadowSide=THREE.DoubleSide;mats.push(m);
   var cg=new THREE.PlaneGeometry(L,D);
   if(MODERN(ROOMS.indexOf(r))){ /* plafond percé de la verrière (repère local : x le long de la salle, y vers le sud) */
-    var s=new THREE.Shape();s.moveTo(-L/2,-D/2);s.lineTo(L/2,-D/2);s.lineTo(L/2,D/2);s.lineTo(-L/2,D/2);s.closePath();
+    function rect(P,e,rev){var a=-L/2+e,b=L/2-e,c=-D/2+e,d=D/2-e;if(rev){P.moveTo(a,c);P.lineTo(a,d);P.lineTo(b,d);P.lineTo(b,c)}else{P.moveTo(a,c);P.lineTo(b,c);P.lineTo(b,d);P.lineTo(a,d)}P.closePath();return P}
+    /* piste jour : le plafond est fendu tout autour, à 0,7 m des murs (gorge du lèche-mur, voir SLOT) : une couronne et un panneau central */
+    var sl=(PISTE==='jour'||PISTE==='murs')&&SLOT,s=rect(new THREE.Shape(),sl?SLOT.off+SLOT.w/2:0),shapes=[s];
+    if(sl){var s0=rect(new THREE.Shape(),0);s0.holes.push(rect(new THREE.Path(),SLOT.off-SLOT.w/2,true));shapes.push(s0)}
     SKYS[ROOMS.indexOf(r)].forEach(function(SKY){var hx=SKY.x-(r[0]+r[1])/2,hz=SKY.z-D/2,ho=new THREE.Path();ho.moveTo(hx-SKY.w/2,hz-SKY.d/2);ho.lineTo(hx-SKY.w/2,hz+SKY.d/2);ho.lineTo(hx+SKY.w/2,hz+SKY.d/2);ho.lineTo(hx+SKY.w/2,hz-SKY.d/2);ho.closePath();s.holes.push(ho)});
-    cg=new THREE.ShapeGeometry(s);var cu=cg.attributes.uv,cp=cg.attributes.position;for(var k=0;k<cp.count;k++)cu.setXY(k,(cp.getX(k)+L/2)/L,(cp.getY(k)+D/2)/D);
+    cg=new THREE.ShapeGeometry(shapes);var cu=cg.attributes.uv,cp=cg.attributes.position;for(var k=0;k<cp.count;k++)cu.setXY(k,(cp.getX(k)+L/2)/L,(cp.getY(k)+D/2)/D);
   }
   var c=new THREE.Mesh(cg,m);c.rotation.x=Math.PI/2;c.position.set((r[0]+r[1])/2,H,D/2);c.castShadow=true;c.receiveShadow=true;scene.add(c);
 });
-/* Verrière : puits enduit, plus clair vers le haut (le jour y tombe), vitrage dépoli lumineux sur une résille d'acier noir à fers en T */
+/* Verrière en lanterne profonde (piste A + C, 13/12/2026) : puits enduit de 1,4 m, évasé vers le bas, dont les parois s'éclairent
+   en dégradé vers le haut (le jour y tombe) ; vitrage dépoli tout en haut, sur une résille fine d'acier gris clair. */
+var mMull=new THREE.MeshStandardMaterial({color:0xc9cbcd,roughness:.55,metalness:.1});mats.push(mMull);
 ROOMS.forEach(function(r,ri){if(!MODERN(ri))return;SKYS[ri].forEach(function(SKY){
-  var x0=SKY.x-SKY.w/2,x1=SKY.x+SKY.w/2,z0=SKY.z-SKY.d/2,z1=SKY.z+SKY.d/2,yt=H+SKY.h,mW=new THREE.MeshStandardMaterial({color:0xfcfcfb,roughness:.95,metalness:0,vertexColors:true,emissive:0xf4f7fb,emissiveIntensity:.18});mats.push(mW);
-  function well(ax,az,bx,bz){ /* paroi du puits de a à b, face vers l'intérieur ; occlusion en bas (contre le plafond) et clarté en haut */
-    var g=new THREE.PlaneGeometry(Math.hypot(bx-ax,bz-az),SKY.h,1,6),p=g.attributes.position,c=new Uint8Array(p.count*3);
-    for(var i=0;i<p.count;i++){var t=(p.getY(i)+SKY.h/2)/SKY.h,k=Math.round(255*(.8+.2*t));c[i*3]=c[i*3+1]=c[i*3+2]=k}g.setAttribute('color',new THREE.BufferAttribute(c,3,true));
-    var m=new M4().makeBasis(new V3((bx-ax),0,(bz-az)).normalize(),new V3(0,1,0),new V3(-(bz-az),0,(bx-ax)).normalize()).setPosition((ax+bx)/2,H+SKY.h/2,(az+bz)/2);put('well',g,m)}
-  well(x0,z1,x0,z0);well(x0,z0,x1,z0);well(x1,z0,x1,z1);well(x1,z1,x0,z1);
-  put('skyglow',new THREE.PlaneGeometry(SKY.w,SKY.d).rotateX(Math.PI/2),T(SKY.x,yt-.004,SKY.z));
-  /* résille : cadre périphérique, fers en T (âme de 60 mm, aile de 45 mm) */
-  var fw=.045,fh=.06;
-  for(var i=0;i<=SKY.nx;i++){var x=x0+SKY.w*i/SKY.nx,e=(i===0||i===SKY.nx)?fw*1.6:fw;put('black',new THREE.BoxGeometry(e,.012,SKY.d),T(x,yt-.016,SKY.z));put('black',new THREE.BoxGeometry(.008,fh,SKY.d),T(x,yt-.022-fh/2,SKY.z))}
-  for(var j=0;j<=SKY.nz;j++){var z=z0+SKY.d*j/SKY.nz,e2=(j===0||j===SKY.nz)?fw*1.6:fw;put('black',new THREE.BoxGeometry(SKY.w,.012,e2),T(SKY.x,yt-.017,z));put('black',new THREE.BoxGeometry(SKY.w,fh,.008),T(SKY.x,yt-.023-fh/2,z))}
+  var sp=SKY.sp||0,x0=SKY.x-SKY.w/2,x1=SKY.x+SKY.w/2,z0=SKY.z-SKY.d/2,z1=SKY.z+SKY.d/2,yt=H+SKY.h,
+    wt=SKY.w-2*sp,dt=SKY.d-2*sp,u0=x0+sp,u1=x1-sp,v0=z0+sp,v1=z1-sp,
+    mW=new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide});   /* hors du soleil direct de la scène (il saturait les parois) : éclairement fixe, sombre au plafond, clair sous le vitrage */
+  function well(ax,az,bx,bz,cx,cz,dx,dz,f){ /* paroi évasée : a-b au plafond, au vitrage c au-dessus de b et d au-dessus de a ; sombre en bas, claire en haut */
+    var g=new THREE.PlaneGeometry(1,1,1,8),p=g.attributes.position,c=new Uint8Array(p.count*3);
+    for(var i=0;i<p.count;i++){var s=p.getX(i)+.5,t=p.getY(i)+.5,k=Math.round(255*f*(.5+.46*Math.pow(t,1.4)));
+      p.setXYZ(i,(ax+(bx-ax)*s)*(1-t)+(dx+(cx-dx)*s)*t,H+SKY.h*t,(az+(bz-az)*s)*(1-t)+(dz+(cz-dz)*s)*t);c[i*3]=c[i*3+1]=c[i*3+2]=k}
+    g.setAttribute('color',new THREE.BufferAttribute(c,3,true));g.computeVertexNormals();put('well',g,null)}
+  well(x0,z1,x0,z0,u0,v0,u0,v1,.95);well(x0,z0,x1,z0,u1,v0,u0,v0,.9);well(x1,z0,x1,z1,u1,v1,u1,v0,.97);well(x1,z1,x0,z1,u0,v1,u1,v1,1);   /* chaque paroi a sa nuance, comme sous un ciel réel */
+  put('skyglow',new THREE.PlaneGeometry(wt,dt).rotateX(Math.PI/2),T(SKY.x,yt-.004,SKY.z));
+  /* résille fine : fers en T de 30 mm (âme de 40 mm), cadre de 45 mm */
+  var fw=.03,fh=.04;
+  for(var i=0;i<=SKY.nx;i++){var x=u0+wt*i/SKY.nx,e=(i===0||i===SKY.nx)?fw*1.5:fw;put('mull',new THREE.BoxGeometry(e,.01,dt),T(x,yt-.014,SKY.z));put('mull',new THREE.BoxGeometry(.006,fh,dt),T(x,yt-.019-fh/2,SKY.z))}
+  for(var j=0;j<=SKY.nz;j++){var z=v0+dt*j/SKY.nz,e2=(j===0||j===SKY.nz)?fw*1.5:fw;put('mull',new THREE.BoxGeometry(wt,.01,e2),T(SKY.x,yt-.015,z));put('mull',new THREE.BoxGeometry(wt,fh,.006),T(SKY.x,yt-.021-fh/2,z))}
   /* arête du plafond autour de l'ouverture : cornière d'enduit de 15 mm qui accroche la lumière */
   [[SKY.x,z0,SKY.w+.02,.015],[SKY.x,z1,SKY.w+.02,.015],[x0,SKY.z,.015,SKY.d],[x1,SKY.z,.015,SKY.d]].forEach(function(q){put('well',new THREE.BoxGeometry(q[2],.012,q[3]),T(q[0],H+.006,q[1]))});
-  flush('well',mW,true);flush('skyglow',new THREE.MeshBasicMaterial({color:new THREE.Color(.9,.925,.96),toneMapped:false}),false,false);
+  flush('well',mW,true);flush('mull',mMull,false);flush('skyglow',new THREE.MeshBasicMaterial({color:new THREE.Color(.9,.925,.96),toneMapped:false}),false,false);
 })});
 
 /* Toit d'ombre, jamais visible : il déborde des murs ouest, est et nord et couvre les passages. Sans lui, le soleil
@@ -992,7 +1002,7 @@ HANG.forEach(function(h,i){
   if(h.arc!=null)for(var kk=0;kk<vp.count;kk++){var xx=vp.getX(kk);vp.setZ(kk,xx*xx/(2*(ARC.r-ARC.t/2)))}   /* sur le mur courbe, le lettrage épouse la courbure */
   var q=[cx/atlas.width,1-(cy+CCH)/atlas.height,(cx+CCW)/atlas.width,1-cy/atlas.height];
   for(var k=0;k<vu.count;k++)vu.setXY(k,q[0]+vu.getX(k)*(q[2]-q[0]),q[1]+vu.getY(k)*(q[3]-q[1]));
-  put('cartel',vg,new M4().multiplyMatrices(cm,T(0,0,.0006)));   /* film vinyle : 0,1 mm, à fleur du mur */
+  LIFT=LIFTS[i];LIFT.cm=cm;put('cartel',vg,new M4().multiplyMatrices(cm,T(0,0,.0006)));LIFT=null;   /* film vinyle : 0,1 mm, à fleur du mur */
   var hit=new THREE.Mesh(new THREE.PlaneGeometry(CART.w+.04,CART.h+.04),HITMAT);hit.applyMatrix4(new M4().multiplyMatrices(cm,T(0,0,CART.t+.002)));hit.updateMatrixWorld();hit.matrixAutoUpdate=false;hit.userData.c=i;scene.add(hit);cartHits.push(hit);
   if(SPOTS){
   /* spot sur rail */
@@ -1016,24 +1026,32 @@ var mShadow=new THREE.MeshBasicMaterial({color:0x1a130a,alphaMap:shadowTex,trans
 flush('shadow',mShadow,false,false);
 /* papier mat éclairé comme le mur ; la part émise tient lieu du faisceau du spot (peint sur le mur, absent des lumières réelles) */
 /* encre du vinyle : anthracite mat satiné, éclairée comme le mur */
-flush('cartel',new THREE.MeshStandardMaterial({color:0x2c2c2b,alphaMap:cartelTex,transparent:true,depthWrite:false,roughness:.6,metalness:0,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),false,true);
-/* Survol d'un tableau : il s'avance d'un centimètre et grandit de 3 %, son ombre s'élargit sur le mur.
-   On déplace seulement ses sommets dans les lots fusionnés (plages notées par LIFT) et la matrice de sa toile. */
-LIFTS.forEach(function(L){var k,r,m,a;L.parts=[];for(k in L.r){r=L.r[k];m=FMESH[k+'#'+r.g];if(!m||k==='cartel')continue;a=m.geometry.attributes.position;
-  L.parts.push({a:a,s:r.s,e:r.e,o:a.array.slice(r.s*3,r.e*3),sh:k==='shadow'})}});
+flush('cartel',new THREE.MeshStandardMaterial({color:0x2c2c2b,vertexColors:true,alphaMap:cartelTex,transparent:true,depthWrite:false,roughness:.6,metalness:0,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),false,true);
+/* Survol d'un tableau (ou de son texte mural) : le tableau se détache du mur, s'avance de 5 cm et grandit de 12 %, son ombre s'élargit ;
+   le texte mural fonce et grandit de 15 % depuis son coin bas gauche (pas de filet de couleur : refusé par Tristan).
+   On déplace seulement les sommets du tableau dans les lots fusionnés (plages notées par LIFT) et la matrice de sa toile. */
+LIFTS.forEach(function(L){var k,r,m,a;L.parts=[];for(k in L.r){r=L.r[k];m=FMESH[k+'#'+r.g];if(!m)continue;a=m.geometry.attributes.position;
+  L.parts.push({a:a,c:k==='cartel'?m.geometry.attributes.color:null,s:r.s,e:r.e,o:a.array.slice(r.s*3,r.e*3),sh:k==='shadow',txt:k==='cartel'})}});
 var HOV={i:-1,k:0,want:-1},liftM=new M4(),liftS=new M4();
+var FIL=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6}));
+FIL.matrixAutoUpdate=false;FIL.visible=false;FIL.renderOrder=2;scene.add(FIL);
 function liftMat(out,h,sc,d){return out.makeTranslation(h.x+h.nx*d,CFG.MID,h.z+h.nz*d).multiply(liftS.makeScale(sc,sc,sc)).multiply(liftM.makeTranslation(-h.x,-CFG.MID,-h.z))}
 function liftApply(i,k){var L=LIFTS[i],h=HANG[i];if(!L)return;
-  var A=liftMat(new M4(),h,1+.03*k,.012*k),S=liftMat(new M4(),h,1+.06*k,0);
-  L.parts.forEach(function(p){var M=p.sh?S:A,e=M.elements,o=p.o,ar=p.a.array,b=p.s*3,n=o.length,q,x,y,z;
+  var A=liftMat(new M4(),h,1+.12*k,.05*k),S=liftMat(new M4(),h,1+.2*k,0),
+      ts=1+.15*k,Tx=new M4().multiplyMatrices(L.cm,T(-CART.w/2+(h.pw*.07+.04)*k,-CART.h/2,.004*k)).multiply(new M4().makeScale(ts,ts,1)).multiply(T(CART.w/2,CART.h/2,0)).multiply(new M4().copy(L.cm).invert());
+  L.parts.forEach(function(p){var M=p.txt?Tx:p.sh?S:A,e=M.elements,o=p.o,ar=p.a.array,b=p.s*3,n=o.length,q,x,y,z;
     for(q=0;q<n;q+=3){x=o[q];y=o[q+1];z=o[q+2];ar[b+q]=e[0]*x+e[4]*y+e[8]*z+e[12];ar[b+q+1]=e[1]*x+e[5]*y+e[9]*z+e[13];ar[b+q+2]=e[2]*x+e[6]*y+e[10]*z+e[14]}
-    if(p.a.addUpdateRange)p.a.addUpdateRange(b,n);p.a.needsUpdate=true});
+    if(p.a.addUpdateRange)p.a.addUpdateRange(b,n);p.a.needsUpdate=true;
+    if(p.c){var ca=p.c.array,cv=Math.round(255*(1-.62*k));for(q=b;q<b+n;q++)ca[q]=cv;if(p.c.addUpdateRange)p.c.addUpdateRange(b,n);p.c.needsUpdate=true}});
   L.face.matrix.multiplyMatrices(A,L.base);L.face.matrixWorldNeedsUpdate=true;L.face.updateMatrixWorld(true);
+  /* filet : 7 cm x 4 mm, 13 mm sous la ligne de base du numéro, il se trace de gauche à droite */
+  var fk=Math.max(0,Math.min(1,(k-.25)/.75)),fw=.07*fk,x0=-CART.w/2+.0015,z0=h.arc!=null?(x0*x0)/(2*(ARC.r-ARC.t/2))+.001:.0009;
+  FIL.visible=false;fk=0;if(FIL.visible){FIL.material.color.set(h.c);FIL.matrix.multiplyMatrices(Tx,L.cm).multiply(T(x0+fw/2,CART.h/2-.1198,z0)).multiply(new M4().makeScale(fw,.004,1));FIL.matrixWorldNeedsUpdate=true;FIL.updateMatrixWorld(true)}
 }
 function hovStep(dt){
   if(HOV.want!==HOV.i&&HOV.k<.01){if(HOV.i>=0)liftApply(HOV.i,0);HOV.i=HOV.want;HOV.k=0}
   if(HOV.i<0)return false;
-  var t=HOV.want===HOV.i?1:0,pk=HOV.k;HOV.k+=(t-HOV.k)*(reduce?1:1-Math.exp(-dt*16));if(Math.abs(t-HOV.k)<.003)HOV.k=t;
+  var t=HOV.want===HOV.i?1:0,pk=HOV.k;HOV.k+=(t-HOV.k)*(reduce?1:1-Math.exp(-dt*(t?10:14)));if(Math.abs(t-HOV.k)<.003)HOV.k=t;
   if(HOV.k===pk)return false;liftApply(HOV.i,ease(HOV.k));if(HOV.k===0&&t===0)HOV.i=-1;return true;
 }
 /* plus d'ombre de carton : le vinyle est à fleur du mur. L'étiquette agrandie au survol (ci-dessous) reste inactive : popWant vaut toujours -1. */
@@ -1555,16 +1573,24 @@ function velumMat(om){
 }
 /* Pistes « murs » et « jour » : fentes lumineuses du plafond, au droit des lèche-murs précalculés (v3/bake/bake.py, groupe L) */
 if(PISTE==='murs'||PISTE==='jour')(function(){
-  var mS=new THREE.MeshBasicMaterial({color:PISTE==='jour'?new THREE.Color(1.6,1.6,1.65):new THREE.Color(3,3,3.05),toneMapped:false}),mG=new THREE.MeshBasicMaterial({color:0xa4a6a9});
-  function slot(cx,cz,tx,tz,L,off){var x=cx+tx*off,z=cz+tz*off,ry=Math.atan2(tz,tx);
-    var a=new THREE.Mesh(new THREE.PlaneGeometry(L,.08).rotateX(Math.PI/2),mS);a.position.set(x,H-.004,z);a.rotation.y=-ry+Math.PI/2;scene.add(a);
-    var b=new THREE.Mesh(new THREE.PlaneGeometry(L+.03,.1).rotateX(Math.PI/2),mG);b.position.set(x,H-.002,z);b.rotation.y=-ry+Math.PI/2;scene.add(b)}
-  slot(XMAX/2,0,0,1,XMAX-.6,.7);slot(XMAX/2,D,0,-1,XMAX-.6,.7);slot(0,D/2,1,0,D-.6,.7);slot(XMAX,D/2,-1,0,D-.6,.7);
-  CIM.forEach(function(c){slot(c.x,c.z-CT/2,0,-1,c.L,1);slot(c.x,c.z+CT/2,0,1,c.L,1)});
-  /* mur courbe : fente en arc continu, à 1 m de chaque face */
-  [ARC.r-ARC.t/2-1,ARC.r+ARC.t/2+1].forEach(function(R){
-    [[mG,.05,.002],[mS,.04,.004]].forEach(function(q){var g=new THREE.RingGeometry(R-q[1],R+q[1],96,1,ARC.a0,ARC.a1-ARC.a0).rotateX(Math.PI/2);
-      var m=new THREE.Mesh(g,q[0]);m.position.set(ARC.x,H-q[2],ARC.z);scene.add(m)})});
+  /* Une seule fente qui fait le tour de la halle, angles en onglet (13/12/2026 : plus de fente autour des cimaises ni d'arc
+     au-dessus du mur courbe, qui reçoivent le jour des verrières). La source est cachée dans la gorge, côté salle, tournée vers
+     le mur : d'en bas on voit la paroi du fond de la gorge éclairée (claire en bas, contre la fente), jamais le tube. */
+  var o=SLOT.off-SLOT.w/2,i=SLOT.off+SLOT.w/2,y0=H,y1=H+SLOT.d,P=[],C=[];
+  function quad(a,b,c,d,ka,kb,kc,kd){[a,b,c,a,c,d].forEach(function(q){P.push(q[0],q[1],q[2])});[ka,kb,kc,ka,kc,kd].forEach(function(k){C.push(k[0],k[1],k[2])})}
+  function ring(e){return[[e,e],[XMAX-e,e],[XMAX-e,D-e],[e,D-e]]}
+  var RO=ring(o),RI=ring(i),FAR0=[.98,.98,1],FAR1=[.66,.66,.68],NEAR=[.3,.3,.31],TOPF=[.66,.66,.68],TOPN=[.42,.42,.43],HOUS=[.16,.16,.17];
+  for(var k=0;k<4;k++){var a=RO[k],b=RO[(k+1)%4],c=RI[k],d=RI[(k+1)%4];
+    quad([a[0],y0,a[1]],[b[0],y0,b[1]],[b[0],y1,b[1]],[a[0],y1,a[1]],FAR0,FAR0,FAR1,FAR1);   /* fond de gorge, côté mur : éclairé */
+    quad([c[0],y0,c[1]],[d[0],y0,d[1]],[d[0],y1,d[1]],[c[0],y1,c[1]],NEAR,NEAR,TOPN,TOPN);   /* joue côté salle, dans l'ombre de la source */
+    quad([a[0],y1,a[1]],[b[0],y1,b[1]],[d[0],y1,d[1]],[c[0],y1,c[1]],TOPF,TOPF,TOPN,TOPN);   /* dessus de la gorge */
+    /* profilé de la source : 30 mm, en haut contre la joue côté salle */
+    var e=i-.03,c2=ring(e)[k],d2=ring(e)[(k+1)%4],ys=y1-.03;
+    quad([c2[0],ys,c2[1]],[d2[0],ys,d2[1]],[d[0],ys,d[1]],[c[0],ys,c[1]],HOUS,HOUS,HOUS,HOUS);
+    quad([c2[0],ys,c2[1]],[d2[0],ys,d2[1]],[d2[0],y1,d2[1]],[c2[0],y1,c2[1]],HOUS,HOUS,HOUS,HOUS)}
+  var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));
+  var m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false,side:THREE.DoubleSide}));
+  m.userData.noBake=true;m.matrixAutoUpdate=false;scene.add(m);
 })();
 function applyBake(){
   if(!CFG.BAKE||isFile||!window.fetch)return;
