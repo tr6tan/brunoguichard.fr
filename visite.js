@@ -1297,17 +1297,15 @@ function showFiche(i){
   var f=i>=0,h=f?HANG[i]:null;
   $('fiche').style.setProperty('--c',f?h.c:'#111');
   tickEls.forEach(function(t,j){t.className=j===i?'on':''});
-  $('fn').textContent=f?h.n:'';$('fn').style.color=f?h.c:'';$('fn').style.display=f?'':'none';
-  $('ft').textContent=f?'Sans titre '+h.n:'Visite libre';
-  $('fs').textContent=f?'Bruno Guichard':NW+' tableaux, une grande halle';
-  $('fc').textContent=f?pad(i+1)+' / '+pad(NW):'';
+  $('cur').hidden=!f;   /* le titre n'apparaît que devant un tableau */
+  $('fn').textContent=f?h.n:'';
   marks.forEach(function(m,j){m.setAttribute('stroke',j===i?HANG[j].c:'#111');m.setAttribute('stroke-width',j===i?.42:.2)});
   listBtns.forEach(function(b,j){if(j===i)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});
 }
 function hideHint(){$('hint').hidden=true}
 var lastRoom=-1;
 function hud(){
-  var r=roomOf(st.x);if(r!==lastRoom){lastRoom=r;$('fk').textContent=ROOMS.length>1?'Salle '+(r+1):'La halle';roomHi.setAttribute('x',ROOMS[r][0]);roomHi.setAttribute('width',ROOMS[r][1]-ROOMS[r][0])}
+  var r=roomOf(st.x);if(r!==lastRoom){lastRoom=r;roomHi.setAttribute('x',ROOMS[r][0]);roomHi.setAttribute('width',ROOMS[r][1]-ROOMS[r][0])}
   dot.setAttribute('cx',st.x.toFixed(2));dot.setAttribute('cy',st.z.toFixed(2));
   var ang=Math.atan2(-Math.cos(st.ry),-Math.sin(st.ry))*180/Math.PI;cone.setAttribute('transform','translate('+st.x.toFixed(2)+' '+st.z.toFixed(2)+') rotate('+ang.toFixed(1)+')');
 }
@@ -1319,18 +1317,23 @@ $('lbtn').onclick=function(){var l=$('list'),o=l.hidden;l.hidden=!o;this.setAttr
 var uiAt=performance.now(),COARSE=matchMedia('(hover:none),(pointer:coarse)').matches;   /* au doigt : premier toucher sur l'écran apaisé = réafficher l'interface, rien d'autre */
 function wakeUI(){uiAt=performance.now();if(document.body.classList.contains('calm'))document.body.classList.remove('calm')}
 ['pointermove','pointerdown','keydown','wheel','touchstart'].forEach(function(t){addEventListener(t,wakeUI,{passive:true})});
-setInterval(function(){if(!$('intro').hidden)return;if(performance.now()-uiAt>(COARSE?6000:3500))document.body.classList.add('calm')},400);
+setInterval(function(){if(!$('intro').hidden||!$('aide').hidden)return;if(performance.now()-uiAt>(COARSE?6000:3500))document.body.classList.add('calm')},400);
 $('planbtn').addEventListener('click',wakeUI);
 
 /* lecture automatique */
 var auto=false,autoT=null;
 (function(){var b=$('cfbtn');if(!b)return;function sync(){b.setAttribute('aria-pressed',COMFORT)}sync();
   b.onclick=function(){COMFORT=!COMFORT;try{localStorage.setItem('confort',COMFORT?'1':'0')}catch(_){}sync();patK=0;LK.on=false;redraw()}})();   /* bouton Confort */
-function setAuto(on){auto=on;clearTimeout(autoT);var b=$('ba');b.setAttribute('aria-pressed',on);b.textContent=on?'Arrêter la lecture':'Lecture auto';if(on)focus(focused<0?nearest():focused+1,true)}
+function setAuto(on){auto=on;clearTimeout(autoT);var b=$('ba');b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'Arrêter la lecture':'Lecture automatique');b.title=on?'Arrêter la lecture':'Lecture automatique : passe seule d’une œuvre à l’autre';if(on)focus(focused<0?nearest():focused+1,true)}
 function arrived(){if(LBL.pin>=0)lblShow(LBL.pin);if(auto){clearTimeout(autoT);autoT=setTimeout(function(){if(auto)focus(focused+1,true)},reduce?7000:5200)}}
 function userAct(){if(auto)setAuto(false)}
 $('ba').onclick=function(){setAuto(!auto)};
 $('bp').onclick=function(){userAct();step(-1)};$('bn').onclick=function(){userAct();step(1)};
+/* aide : les gestes, à la demande */
+function setAide(o){$('aide').hidden=!o;$('helpbtn').setAttribute('aria-expanded',o);if(o)hideHint()}
+$('helpbtn').onclick=function(e){e.stopPropagation();setAide($('aide').hidden)};
+addEventListener('pointerdown',function(e){if(!$('aide').hidden&&!$('aide').contains(e.target)&&e.target!==$('helpbtn'))setAide(false)});
+addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('aide').hidden){setAide(false);$('helpbtn').focus()}});
 
 /* souris, doigt */
 var down=null,drag=false,ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),pointers={};
@@ -1566,7 +1569,7 @@ applyBake();
   document.head.appendChild(s);
 })();
 btn.onclick=function(){
-  $('fiche').hidden=false;$('plan').hidden=false;resize();canvas.focus({preventScroll:true});setTimeout(hideHint,6500);
+  $('fiche').hidden=false;$('plan').hidden=false;$('helpbtn').hidden=false;resize();canvas.focus({preventScroll:true});setTimeout(hideHint,6500);
   if(reduce||COMFORT||!ENTREE){$('intro').hidden=true;return}
   /* entrée : on part du vestibule, face à la grande salle, et on passe le seuil */
   ENTX1=st.x;ENT={t0:performance.now()+120};var p0=entPose(0);st.x=p0.x;st.ry=p0.ry;st.rx=p0.rx;document.body.classList.add('entering');
