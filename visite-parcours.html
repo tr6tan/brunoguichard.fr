@@ -174,7 +174,7 @@ function patch(mat,key,fn){var L=mat.userData.patches||(mat.userData.patches=[])
   mat.onBeforeCompile=function(sh){L.forEach(function(q){q[1](sh)})};mat.customProgramCacheKey=function(){return L.map(function(q){return q[0]}).join('+')};mat.needsUpdate=true}
 // sur les surfaces cuites, la carte de lumiere donne deja la lumiere diffuse : on garde seulement les reflets de l'environnement
 var LFM=T.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );','').replace('vec3 lightMapIrradiance = lightMapTexel.rgb * lightMapIntensity;','vec3 lightMapIrradiance = lightMapTexel.rgb * lightMapIntensity * uTint;');
-var TEINTE={1:[1,.985,.955],2:[1,.972,.925],3:[1,.972,.925],4:[1,.965,.91]};   // teinte de la lumiere cuite par salle (critique scenographe)
+var TEINTE={1:[1,1,1],2:[1,1,.99],3:[.975,1,1.05],4:[1,.995,.98]};   // teinte de la lumiere cuite par salle (critique scenographe)
 function sansIrradianceIBL(mat,salle){var tv=new T.Vector3().fromArray(TEINTE[salle]||[1,1,1]);patch(mat,'reflets',function(sh){sh.uniforms.uTint={value:tv};sh.fragmentShader='uniform vec3 uTint;\n'+sh.fragmentShader.replace('#include <lights_fragment_maps>',LFM)})}
 function motif(mat,t){
   function C(a){return new T.Color().setRGB(a[0],a[1],a[2],T.LinearSRGBColorSpace)}
@@ -303,7 +303,7 @@ function placer(slots){
     var sh=new T.Mesh(new T.PlaneGeometry((pw+2*ext+.02)/.7,(ph+2*ext+.02)/.7),SHMAT); sh.position.set(.3*zF,-.9*zF,.0025); g.add(sh);
     // face peinte : image telle quelle, relief de la touche
     var tex=TL.load('art/'+o.n+'-560.webp'); tex.colorSpace=T.SRGBColorSpace; tex.anisotropy=ANI;
-    var pmat=new T.MeshBasicMaterial({map:tex,toneMapped:false}); paintRelief(pmat,{1:1,2:.85,3:.88,4:.9}[q.room]);
+    var pmat=new T.MeshBasicMaterial({map:tex,toneMapped:false}); paintRelief(pmat,{1:1,2:.93,3:.92,4:.95}[q.room]);
     var pm=new T.Mesh(new T.PlaneGeometry(pw,ph),pmat); pm.position.z=zc+th+.0008; pm.userData.i=i; lift.add(pm); PICK.push(pm);
     // texte mural : a droite du tableau, le pied sur le bas du cadre
     var cx=(i%CART.cols)*CCW, cy=Math.floor(i/CART.cols)*CCH; drawVinyl(AG,cx,cy,CCW,o.n);
@@ -575,7 +575,7 @@ function loop(t){
   C.rotation.order='YXZ'; C.rotation.y=st.yaw-Math.PI/2; C.rotation.x=st.pitch;
   var bouge=!!fly||!!(down&&drag)||keys['arrowup']||keys['arrowdown']||keys['arrowleft']||keys['arrowright']||keys['z']||keys['q']||keys['s']||keys['d']||keys['w']||keys['a'];
   if(bouge)stillAt=t;var hqOn=t-stillAt>250; if(hqOn!==HQ){HQ=hqOn;R.setPixelRatio(HQ?Math.min(PR*2,Math.sqrt(8.3e6/Math.max(1,innerWidth*innerHeight)),4):PR);R.setSize(innerWidth,innerHeight,false)}
-  var ex={0:.82,1:1.15,2:1.05,3:1.08}[roomOf(st.x,st.y)]; R.toneMappingExposure+=(ex-R.toneMappingExposure)*(1-Math.exp(-dt*2.5));   // exposition par salle
+  var ex={0:.86,1:1.32,2:1.12,3:1.3}[roomOf(st.x,st.y)]; R.toneMappingExposure+=(ex-R.toneMappingExposure)*(1-Math.exp(-dt*2.5));   // exposition par salle
   hoverTest();hovStep(dt);markStep(dt);
   hud();
   R.render(S,C); requestAnimationFrame(loop);
