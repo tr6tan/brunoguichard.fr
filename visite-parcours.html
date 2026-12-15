@@ -435,14 +435,29 @@ function chauffer(){
     C.position.set(v[0],EYE,-v[1]);C.rotation.set(0,v[2],0,'YXZ');C.updateMatrixWorld();R.render(S,C);setTimeout(une,0)})()});
 }
 var CHAUFFE=false;
+// --- bibliotheque de la salle 1 (v3/biblio) : meuble et objets modelises et cuits dans la lumiere de la salle. Si elle manque, l'ancien meuble vide reste.
+var BIB=null, BIBP=Promise.all([charge('parcours/biblio/biblio.json'),fetch('parcours/biblio/biblio.bin').then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()})].concat(['objets','lumiere','chene'].map(function(n){
+  return new Promise(function(ok,non){var t=TL.load('parcours/biblio/'+n+(PETIT&&n!=='chene'?'-petit':'')+'.webp',function(){ok(t)},undefined,non);t.colorSpace=T.SRGBColorSpace;t.anisotropy=ANI;t.channel=n==='chene'?0:1})}))).then(function(a){BIB=a},function(){});
+function poserBiblio(){
+  var J=BIB[0],B=BIB[1],OT=BIB[2],LT=BIB[3],CT=BIB[4];CT.wrapS=CT.wrapT=T.MirroredRepeatWrapping;CT.repeat.set(2,1);
+  J.groupes.forEach(function(e){
+    var g=new T.BufferGeometry(),m;g.setAttribute('position',new T.BufferAttribute(new Float32Array(B,e.p,e.n*3),3));
+    g.setAttribute('normal',new T.InterleavedBufferAttribute(new T.InterleavedBuffer(new Int8Array(B,e.no,e.n*4),4),3,0,true));
+    g.setAttribute('uv1',new T.BufferAttribute(new Uint16Array(B,e.uv,e.n*2),2,true));g.setIndex(new T.BufferAttribute(new Uint32Array(B,e.i,e.t*3),1));
+    if(e.g===3){g.setAttribute('uv',new T.BufferAttribute(new Float32Array(B,e.uv0,e.n*2),2));var c=new Uint8Array(B,e.c,e.n*4),f=new Float32Array(e.n*3);for(var i=0;i<e.n;i++)for(var k=0;k<3;k++)f[i*3+k]=c[i*4+k]/200;g.setAttribute('color',new T.BufferAttribute(f,3));
+      m=new T.MeshStandardMaterial({map:CT,vertexColors:true,lightMap:LT,lightMapIntensity:J.gainMeuble*Math.PI,roughness:.5,side:T.DoubleSide});m.userData.reflet=.12;sansIrradianceIBL(m,1);PARSALLE[1].push(m)}
+    else if(e.g){m=new T.MeshStandardMaterial({color:0,emissive:0xffffff,emissiveMap:OT,emissiveIntensity:J.gainObjets,roughness:e.g===1?.2:.42,side:T.DoubleSide});m.userData.reflet=e.g===1?.55:.22;PARSALLE[1].push(m)}   // email, cuir, laiton : reflets de la salle en plus
+    else m=new T.MeshBasicMaterial({map:OT,color:new T.Color(J.gainObjets,J.gainObjets,J.gainObjets),side:T.DoubleSide});
+    m.dithering=true;var o=new T.Mesh(g,m);S.add(o);SCENE.push(o);MASQ4.push(o)})}
 function rugosite(n){n=n.toLowerCase();if(/dalles|microciment|sol|seuil/.test(n))return .42;if(/acier|bronze|rail|noir/.test(n))return .38;if(/cerisier|chene|pin|bois|planche|volige|poutre|solive|banc/.test(n))return .55;if(/verre/.test(n))return .05;return .9}
-charge('parcours/textures.json').then(function(x){TEX=x},function(){}).then(function(){return charge('parcours/parcours_lm.json')}).catch(function(){return charge('parcours/parcours_lumiere.json')}).catch(function(){return charge('parcours/parcours.json')}).then(function(d){
+charge('parcours/textures.json').then(function(x){TEX=x},function(){}).then(function(){return charge('parcours/parcours_lm.json')}).catch(function(){return charge('parcours/parcours_lumiere.json')}).catch(function(){return charge('parcours/parcours.json')}).then(function(d){return BIBP.then(function(){return d})}).then(function(d){
   LMWAIT.push(new Promise(function(res){TL.load('parcours/dehors'+(matchMedia('(hover:none),(pointer:coarse)').matches||R.capabilities.maxTextureSize<8192?'-mobile':'')+'.webp',function(t){dehors(t);res()},undefined,res)}));   // sans ce fichier, l'ancien ciel reste
   var LMT=d.lm?d.lm.cartes.map(function(u){var t;LMWAIT.push(new Promise(function(res){t=TL.load('parcours/'+(PETIT?u.replace('.webp','-2k.webp'):u),res,undefined,res)}));t.colorSpace=T.SRGBColorSpace;t.channel=1;t.anisotropy=ANI;return t}):null;   // cartes de lumiere par salle (cuites dans Blender, debruitees)
   if(d.lm){S.remove(hemi);S.remove(sun)}
   var gain=d.gain||1, lut=[]; for(var k=0;k<256;k++) lut.push(Math.pow(k/255,2.2)*gain+(d.gain?0.06:0));
   if(d.gain){S.remove(hemi);S.remove(sun)}
   d.materiaux.forEach(function(g){
+    if(BIB&&g.lm===1&&g.nom==='chene_clair') return;
     if(/^(tab_|cadre_chene)/.test(g.nom)) return;   // toiles provisoires : remplacees par les vraies oeuvres
     var geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(g.p,3));
@@ -465,6 +480,7 @@ charge('parcours/textures.json').then(function(x){TEX=x},function(){}).then(func
     if(/^seuil/.test(g.nom)){mat.polygonOffset=true;mat.polygonOffsetFactor=1;mat.polygonOffsetUnits=4}   // seuils sous le sol des salles (meme plan)
     var me=new T.Mesh(geo,mat); S.add(me); if(!g.verre) SCENE.push(me); if(g.lm===1||g.lm===2||(!g.lm&&roomOf(g.p[0],-g.p[2])<2)) MASQ4.push(me);
   });
+  if(BIB)poserBiblio();
   return charge('parcours/slots.json').then(placer).then(function(){return Promise.all(LMWAIT)}).then(function(){capterEnv();return chargerMobilier()}).then(chauffer);
 }).then(function(){var b=$('enter');b.disabled=false;b.textContent='Entrer';},function(){$('enter').textContent='Parcours indisponible'});
 
