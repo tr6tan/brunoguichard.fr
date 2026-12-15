@@ -131,7 +131,7 @@ var S=new T.Scene(); S.background=new T.Color(0xcfd6dc);
   lisiere('rgba(170,180,168,.7)',9,10,18,2.2);lisiere('rgba(128,142,122,.85)',4,8,10,2.6);lisiere('#788470',1,5,6,2);
   var t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;
   var sky=new T.Mesh(new T.SphereGeometry(90,48,24),new T.MeshBasicMaterial({map:t,side:T.BackSide,depthWrite:false,fog:false}));
-  sky.position.set(15.8,1.6,-11.3);sky.renderOrder=-1;S.add(sky);
+  sky.position.set(15.8,1.6,-11.3);sky.renderOrder=-1;sky.name='ciel';S.add(sky);
 })();
 var C=new T.PerspectiveCamera(62,innerWidth/innerHeight,0.05,120); S.add(C);
 var hemi=new T.HemisphereLight(0xfff4e8,0xd2c8ba,1.6); S.add(hemi);
@@ -144,7 +144,7 @@ var walk=[];
 rooms.forEach(function(r){walk.push([r[1]+m,r[2]+m,r[1]+14-m,r[2]+9-m])});
 walk.push([-1.7,3.95,0.3,5.05],[13.7,3.95,X2+0.3,5.05],[X2+11.15,8.7,X2+12.05+0.0,Y3+0.3],[13.7,Y3+3.95,X2+0.3,Y3+5.05],[-1.7,Y3+3.95,0.3,Y3+5.05]);
 var rect=[
- [0,6.28,11.72,6.52],[11.48,5.1,11.72,7.7],[0.4,8.45,5.4,9],                      // salle 1 : epine, tete en T, boiserie
+ [0,0.5,0.55,3.1],                      // salle 1 : etageres de chene (plus de mur central)
  [X2+10.2,3.2,X2+11.0,5.8],[X2+6.6,5.1,X2+7.05,5.55],[X2+4.0,8.85,X2+8.2,9.0],      // salle 2 : banc, socle, panneau
  [X2+4.2,Y3+7.9,X2+6.6,Y3+8.4],[X2+9.6,Y3+7.4,X2+10.7,Y3+7.9],                  // salle 3 : meuble, socles
  [3.5,Y3+4.4,9.5,Y3+4.6]];                                                      // salle 4 : cloison
@@ -208,8 +208,45 @@ function relief(mat,d){
   });
 }
 
+// --- dehors : photo panoramique projetee sur un vrai sol, terrasse et graminees au premier plan, lumiere accordee a la salle ou l'on se trouve
+// par salle : surexposition (vu de l'interieur le dehors eblouit un peu), teinte, saturation
+var DEHV=[[1.55,[1,1.01,1.03],.8],[1.8,[1.01,1,.98],.8],[1.9,[1.08,.99,.84],.82],[1.55,[1.03,1,.95],.8]];
+var DEH={uLe:{value:2},uTe:{value:new T.Vector3(1,1,1)},uSa:{value:.8}}, MASQ4=[], DEHORS=null;   // MASQ4 : ce qu'on cache depuis la salle 4 (les salles 1 et 2 boucheraient ses fenetres)
+function lumDehors(mat,voile){patch(mat,'dehors'+(voile||0),function(sh){Object.assign(sh.uniforms,DEH);
+  sh.fragmentShader='uniform float uLe;uniform vec3 uTe;uniform float uSa;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',['#include <opaque_fragment>',
+    ' vec3 dc = clamp( gl_FragColor.rgb, 0.0, 1.0 ); dc = mix( vec3( dot( dc, vec3( .2126, .7152, .0722 ) ) ), dc, uSa );',
+    ' dc = ( 1.0 - pow( 1.0 - dc, vec3( uLe ) ) ) * uTe; gl_FragColor.rgb = mix( dc, vec3( .86, .88, .88 ) * uTe, '+(voile||0).toFixed(2)+' );'].join('\n'))})}
+function solReel(rayon,h){   // sphere dont le bas est rabattu sur le sol (projection au sol)
+  var g=new T.SphereGeometry(rayon,160,120),p=g.attributes.position,v=new T.Vector3(),y1=-h*1.5;g.scale(1,1,-1);
+  for(var i=0;i<p.count;i++){v.fromBufferAttribute(p,i);if(v.y<0){v.multiplyScalar(v.y<y1?-h/v.y:1-v.y*v.y/(3*y1*y1));p.setXYZ(i,v.x,v.y,v.z)}}return g}
+function touffe(){   // graminee : brins courbes, pied sombre, pointe claire
+  var P=[],C=[],N=150;for(var i=0;i<N;i++){var a=hsh(i,1)*6.283,r0=.07*Math.sqrt(hsh(i,2)),H=.45+.45*hsh(i,3),pen=.12+.42*hsh(i,4),w=.004+.003*hsh(i,5),ca=Math.cos(a),sa=Math.sin(a),t=hsh(i,6),prev=null;
+    for(var k=0;k<=4;k++){var u=k/4,d=r0+pen*u*u,y=H*(u-.22*u*u*pen*2),ww=w*(1-u*.85),q=[ca*d-sa*ww,y,sa*d+ca*ww,ca*d+sa*ww,y,sa*d-ca*ww,u];
+      if(prev){[[prev,0],[prev,3],[q,0],[prev,3],[q,3],[q,0]].forEach(function(z){P.push(z[0][z[1]],z[0][z[1]+1],z[0][z[1]+2]);var uu=z[0][6],b=.07+.30*uu;C.push(b*(1.02+.35*t*uu),b*1.02,b*(.50+.12*t))})}prev=q}}
+  var g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));return g}
+function dehors(tex){
+  var old=S.getObjectByName('ciel');if(old)S.remove(old);if(DEHORS)S.remove(DEHORS);var G=DEHORS=new T.Group();S.add(G);
+  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=ANI;tex.wrapS=T.RepeatWrapping;
+  var fm=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,toneMapped:false,depthWrite:false});lumDehors(fm,.06);
+  var f=new T.Mesh(solReel(48,1.78),fm);f.position.set(7,1.6,-4);f.rotation.y=DEHORS_ROT;f.renderOrder=-2;f.frustumCulled=false;G.add(f);DEHORS.fond=f;
+  // terrasse : dalles de pierre au pied des facades vitrees [x0,x1,y0,y1]
+  [[-.6,14.6,-2.5,-.25],[31.85,34.2,-.8,22.2],[-.6,14.6,10.1,12.35]].forEach(function(b,k){
+    var m=new T.MeshBasicMaterial({toneMapped:false});motif(m,{t:'brick',c1:[.46,.44,.40],c2:[.38,.365,.335],mo:[.16,.155,.14],br:[1.2,.6,.008,.5],rot:[0,0]});lumDehors(m);
+    var t=new T.Mesh(new T.BoxGeometry(b[1]-b[0],.12,b[3]-b[2]),m);t.position.set((b[0]+b[1])/2,-.11,-(b[2]+b[3])/2);t.updateMatrix();t.geometry.applyMatrix4(t.matrix);t.position.set(0,0,0);t.updateMatrix();G.add(t);if(k<1)MASQ4.push(t);
+    // ombre au pied du mur et sur la pelouse au bord de la dalle
+    var om=function(x0,x1,y0,y1,y,op){var mm=new T.MeshBasicMaterial({color:0x14160f,alphaMap:BLOB,transparent:true,opacity:op,depthWrite:false,toneMapped:false}),q=new T.Mesh(new T.PlaneGeometry(x1-x0,y1-y0).rotateX(-Math.PI/2),mm);q.position.set((x0+x1)/2,y,-(y0+y1)/2);G.add(q);if(k<1)MASQ4.push(q)};
+    if(k===1)om(31.2,32.9,-2,23,-.045,.32);else om(-1.5,15.5,b[3]-.8,b[3]+.6,-.045,.5);
+  });
+  // graminees en bordure de terrasse, plus denses par paquets, jamais devant le milieu des baies
+  var gm=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false});lumDehors(gm);var L=[],i;
+  for(i=0;i<62;i++){var t=hsh(i,21),u=(Math.floor(t*9)+.5*hsh(i,22)+.15)/9;L.push([34.35+.7*hsh(i,23),-.8+23*u,.7+.6*hsh(i,24)])}
+  for(i=0;i<40;i++){u=(Math.floor(hsh(i,31)*6)+.5*hsh(i,32)+.15)/6;L.push([-.4+15*u,-2.65-.6*hsh(i,33),.7+.6*hsh(i,34)]);L.push([-.4+15*u,9.95-.5*hsh(i,35),.7+.6*hsh(i,36)])}
+  var im=new T.InstancedMesh(touffe(),gm,L.length),M4=new T.Matrix4(),Q=new T.Quaternion(),UP=new T.Vector3(0,1,0);L.forEach(function(p,k){Q.setFromAxisAngle(UP,hsh(k,41)*6.28);M4.compose(new T.Vector3(p[0],-.16,-p[1]),Q,new T.Vector3(p[2],p[2],p[2]));im.setMatrixAt(k,M4)});im.frustumCulled=false;G.add(im);
+}
+var DEHORS_ROT=0;
+
 // --- mobilier de la halle (mobilier/mobilier.js) : un ensemble par salle. [x, y, modele, rotation, emprise L, l]
-var MOB=[[6.0,3.4,'monolithe',0,1.9,.5],[13.1,0.95,'olivier',Math.PI,.55,.55],
+var MOB=[[7.0,3.6,'monolithe',0,1.9,.5],[13.35,0.6,'olivier',Math.PI,.55,.55],
   [X2+13.15,0.85,'olivier',1.9,.55,.55],
   [X2+7.0,Y3+4.5,'banc_chene',0,1.56,.41],
   [11.6,Y3+7.4,'longue',0,1.62,.58],[1.0,Y3+1.0,'olivier',.6,.55,.55]];
@@ -294,11 +331,11 @@ function marche(a,b){var r=route(a,b);if(!r)return 1e9;var L=0;for(var k=1;k<r.l
 function placer(slots){
   // emplacements ajoutes ou corriges, controles par calcul : mur plein derriere, rien devant, pas de chevauchement (cadre et texte mural compris)
   slots.push({room:2,x:23.54,y:8.9-0.0225,z:1.5,nx:0,ny:-1});          // panneau blanc de la salle 2 (face a y 8,9, 4,1 m de large : un seul tableau)
-  slots.push({room:1,x:11.72+0.0225,y:6.19,z:1.6,nx:1,ny:0});          // tete en T du mur central, face est (2,6 m de mur plein)
   var s3=slots.filter(function(q){return q.room===3&&q.ny===1}).sort(function(a,b){return a.x-b.x});   // mur sud de la salle 3 : 4 tableaux repartis entre l'angle et la porte
   [18.7,21.42,24.14,26.86].forEach(function(x,k){if(s3[k])s3[k].x=x});
   var ord=[]; for(var r=1;r<=4;r++){
     var rs=slots.filter(function(q){return q.room===r}), cur=ENT[r].slice();
+    if(rs.length&&rs[0].o!=null){rs.sort(function(a,b){return a.o-b.o});ord=ord.concat(rs);continue}   // ordre de visite impose (salle 1 : tour de la piece depuis l'entree)
     while(rs.length){var bi=0,bd=1e9; rs.forEach(function(q,k){var dd=marche(cur,devant(q)); if(dd<bd){bd=dd;bi=k}}); var q=rs.splice(bi,1)[0]; ord.push(q); cur=devant(q)}
   }
   var BYN={}; window.OEUVRES.forEach(function(o){BYN[+o.n]=o});
@@ -351,7 +388,7 @@ function capterEnv(){
   [[1,7,4.5],[2,X2+7,4.5],[3,X2+7,Y3+4.5],[4,7,Y3+4.5]].forEach(function(c){
     var rt=new T.WebGLCubeRenderTarget(256,{type:T.HalfFloatType}),cc=new T.CubeCamera(.1,80,rt);cc.position.set(c[1],1.6,-c[2]);S.add(cc);cc.update(R,S);S.remove(cc);
     ENVS[c[0]]=pm.fromCubemap(rt.texture).texture;rt.dispose();
-    (PARSALLE[c[0]]||[]).forEach(function(m){m.envMap=ENVS[c[0]];m.envMapIntensity=1;m.needsUpdate=true});
+    (PARSALLE[c[0]]||[]).forEach(function(m){m.envMap=ENVS[c[0]];m.envMapIntensity=m.userData.reflet||1;m.needsUpdate=true});
   });
   pm.dispose();
 }
@@ -364,16 +401,16 @@ function matsMobilier(env){
     travertin:M({color:0xd8cdbb,roughness:.85}),fil:M({color:0x9c7147,roughness:.72}),beton:M({color:0xe2ded8,roughness:.95}),terre:M({color:0x4a423a,roughness:1}),
     ecorce:M({color:0x857c70,roughness:.95}),feuille:M({color:0x7f8b66,roughness:.58,side:T.DoubleSide}),feuille_revers:M({color:0xaeb3a0,roughness:.75,side:T.DoubleSide})};
 }
-function poserMobilier(){
+function poserMobilier(dehorsSeul){dehorsSeul=dehorsSeul===true;
   if(!window.MOBILIER)return;var cache={};
-  MOB.forEach(function(b){
-    var r=roomOf(b[0],b[1])+1, mats=cache[r]||(cache[r]=matsMobilier(ENVS[r]||null)), g;
+  (dehorsSeul?[]:MOB).concat(DEHORS?[[33.1,1.0,'olivier',.7,.6,.6,2],[33.2,18.9,'olivier',2.2,.6,.6,3],[2.1,-1.5,'olivier',1.4,.6,.6,1],[5.0,11.1,'olivier',2.9,.6,.6,4]]:[]).forEach(function(b){
+    var r=b[6]||roomOf(b[0],b[1])+1, mats=cache[r]||(cache[r]=matsMobilier(ENVS[r]||null)), g;
     try{g=window.MOBILIER.build(T,b[2],mats)}catch(e){return}
-    g.position.set(b[0],0,-b[1]);g.rotation.y=b[3];S.add(g);
+    g.position.set(b[0],b[6]?-.05:0,-b[1]);g.rotation.y=b[3];if(b[6])g.scale.setScalar(1.35);else if(r<3)MASQ4.push(g);S.add(g);
     // ombre de contact : rectangle flou serre sous les bancs (meme carte que l'ombre des tableaux), disque leger sous le pot
     var rond=b[2]==='olivier', sm=new T.MeshBasicMaterial({color:0x1a130a,alphaMap:rond?BLOB:SHTEX,transparent:true,opacity:rond?.4:.6,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
     var sw=rond?b[4]*1.25:(b[4]+.06)/.7, sd=rond?b[5]*1.25:(b[5]+.06)/.7, sh=new T.Mesh(new T.PlaneGeometry(sw,sd).rotateX(-Math.PI/2),sm);
-    sh.position.set(b[0],.003,-b[1]);sh.rotation.y=b[3];S.add(sh);
+    sh.position.set(b[0],b[6]?-.045:.003,-b[1]);sh.rotation.y=b[3];if(!b[6]&&r<3)MASQ4.push(sh);S.add(sh);
   });
 }
 function chargerMobilier(){if(window.MOBILIER){poserMobilier();return}var sc=document.createElement('script');sc.src='mobilier/mobilier.js';sc.onload=poserMobilier;document.body.appendChild(sc)}
@@ -381,6 +418,7 @@ function charge(u){return fetch(u).then(function(r){if(!r.ok)throw 0;return r.js
 var TEX={}, SCENE=[], PARSALLE={1:[],2:[],3:[],4:[]}, LMWAIT=[];   // cartes de lumiere : on attend leur chargement avant de capter les reflets
 function rugosite(n){n=n.toLowerCase();if(/dalles|microciment|sol|seuil/.test(n))return .42;if(/acier|bronze|rail|noir/.test(n))return .38;if(/cerisier|chene|pin|bois|planche|volige|poutre|solive|banc/.test(n))return .55;if(/verre/.test(n))return .05;return .9}
 charge('parcours/textures.json').then(function(x){TEX=x},function(){}).then(function(){return charge('parcours/parcours_lm.json')}).catch(function(){return charge('parcours/parcours_lumiere.json')}).catch(function(){return charge('parcours/parcours.json')}).then(function(d){
+  LMWAIT.push(new Promise(function(res){TL.load('parcours/dehors'+(matchMedia('(hover:none),(pointer:coarse)').matches||R.capabilities.maxTextureSize<8192?'-mobile':'')+'.webp',function(t){dehors(t);res()},undefined,res)}));   // sans ce fichier, l'ancien ciel reste
   var LMT=d.lm?d.lm.cartes.map(function(u){var t;LMWAIT.push(new Promise(function(res){t=TL.load('parcours/'+u,res,undefined,res)}));t.colorSpace=T.SRGBColorSpace;t.channel=1;t.anisotropy=ANI;return t}):null;   // cartes de lumiere par salle (cuites dans Blender, debruitees)
   if(d.lm){S.remove(hemi);S.remove(sun)}
   var gain=d.gain||1, lut=[]; for(var k=0;k<256;k++) lut.push(Math.pow(k/255,2.2)*gain+(d.gain?0.06:0));
@@ -392,7 +430,7 @@ charge('parcours/textures.json').then(function(x){TEX=x},function(){}).then(func
     geo.setAttribute('normal',new T.Float32BufferAttribute(g.n,3));
     var col=new T.Color().setRGB(g.couleur[0],g.couleur[1],g.couleur[2],T.LinearSRGBColorSpace);
     var mat;
-    if(g.verre) mat=new T.MeshBasicMaterial({color:0xcfe0ec,transparent:true,opacity:.14,depthWrite:false,side:T.DoubleSide});
+    if(g.verre){ mat=new T.MeshStandardMaterial({color:0,roughness:.04,metalness:0,transparent:true,blending:T.AdditiveBlending,depthWrite:false}); mat.userData.reflet=.22; PARSALLE[roomOf(g.p[0],-g.p[2])+1].push(mat); }
     else if(g.emissif) mat=new T.MeshBasicMaterial({color:0xffffff});
     else if(g.u&&LMT&&g.lm>0){
       geo.setAttribute('uv1',new T.Float32BufferAttribute(g.u,2));
@@ -406,7 +444,7 @@ charge('parcours/textures.json').then(function(x){TEX=x},function(){}).then(func
       if(TEX[g.nom]) motif(mat,TEX[g.nom]);
     } else mat=new T.MeshStandardMaterial({color:col,roughness:.85,metalness:0,side:T.DoubleSide});
     if(/^seuil/.test(g.nom)){mat.polygonOffset=true;mat.polygonOffsetFactor=1;mat.polygonOffsetUnits=4}   // seuils sous le sol des salles (meme plan)
-    var me=new T.Mesh(geo,mat); S.add(me); if(!g.verre) SCENE.push(me);
+    var me=new T.Mesh(geo,mat); S.add(me); if(!g.verre) SCENE.push(me); if(g.lm===1||g.lm===2||(!g.lm&&roomOf(g.p[0],-g.p[2])<2)) MASQ4.push(me);
   });
   return charge('parcours/slots.json').then(placer).then(function(){return Promise.all(LMWAIT)}).then(function(){capterEnv();chargerMobilier()});
 }).then(function(){var b=$('enter');b.disabled=false;b.textContent='Entrer';b.focus()},function(){$('enter').textContent='Parcours indisponible'});
@@ -518,7 +556,7 @@ addEventListener('pointerdown',function(e){if(!$('aide').hidden&&!$('aide').cont
 var uiAt=performance.now();function wakeUI(){uiAt=performance.now();document.body.classList.remove('calm')}
 ['pointermove','pointerdown','keydown','wheel','touchstart'].forEach(function(t){addEventListener(t,wakeUI,{passive:true})});
 setInterval(function(){if(!started||!$('aide').hidden||$('plan').classList.contains('open'))return;if(performance.now()-uiAt>3500)document.body.classList.add('calm')},400);
-$('enter').onclick=function(){var it=$('intro');it.classList.add('out');setTimeout(function(){it.hidden=true},900);started=true;CV.focus();flyTo([[st.x,st.y],[1.8,4.5]],0,0)};
+$('enter').onclick=function(){var it=$('intro');it.classList.add('out');setTimeout(function(){it.hidden=true},900);started=true;CV.focus();flyTo([[st.x,st.y],[1.7,4.2]],.4,0)};
 
 // --- souris, doigt, molette, clavier
 var down=null,drag=false,RAY=new T.Raycaster(),NDC=new T.Vector2(),PTR={};
@@ -598,13 +636,16 @@ function loop(t){
   C.rotation.order='YXZ'; C.rotation.y=st.yaw-Math.PI/2; C.rotation.x=st.pitch;
   var bouge=!!fly||!!(down&&drag)||keys['arrowup']||keys['arrowdown']||keys['arrowleft']||keys['arrowright']||keys['z']||keys['q']||keys['s']||keys['d']||keys['w']||keys['a'];
   if(bouge)stillAt=t;var hqOn=t-stillAt>250; if(hqOn!==HQ){HQ=hqOn;R.setPixelRatio(HQ?Math.min(PR*2,Math.sqrt(8.3e6/Math.max(1,innerWidth*innerHeight)),4):PR);R.setSize(innerWidth,innerHeight,false)}
-  var ex={0:.86,1:1.32,2:1.12,3:1.3}[roomOf(st.x,st.y)]; R.toneMappingExposure+=(ex-R.toneMappingExposure)*(1-Math.exp(-dt*2.5));   // exposition par salle
+  var ex={0:.86,1:1.32,2:1.12,3:1.3}[roomOf(st.x,st.y)]; R.toneMappingExposure+=(ex-R.toneMappingExposure)*(1-Math.exp(-dt*2.5));
+  var dv=DEHV[roomOf(st.x,st.y)],dk=1-Math.exp(-dt*2.5);DEH.uLe.value+=(dv[0]-DEH.uLe.value)*dk;DEH.uSa.value+=(dv[2]-DEH.uSa.value)*dk;DEH.uTe.value.lerp(new T.Vector3().fromArray(dv[1]),dk);
+  if(DEHORS){var fp=DEHORS.fond.position,fx=7+18*sstep(6,25,st.x),fy=st.x<15.8?(st.y<10.8?4:16.8):4.5+12.6*sstep(4,18,st.y);fp.x+=(fx-fp.x)*dk;fp.z+=(-fy-fp.z)*dk}   // le centre du paysage suit la position du visiteur, sans saut d'une salle a l'autre
+  var m4=!!DEHORS&&roomOf(st.x,st.y)===3&&st.x<13.8;if(m4!==loop.m4){loop.m4=m4;MASQ4.forEach(function(o){o.visible=!m4});HANG.forEach(function(h){if(h.room<3)h.g.visible=!m4})}   // exposition par salle
   hoverTest();hovStep(dt);markStep(dt);
   hud();
   R.render(S,C); requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__parcours={st:st,libre:libre,cam:C,renderer:R,scene:S,route:route,focus:focus,viewOf:viewOf,hang:HANG,
+window.__parcours={dehors:function(t,rot){DEHORS_ROT=rot||0;dehors(t);capterEnv();poserMobilier(true)},dehv:DEHV,st:st,libre:libre,cam:C,renderer:R,scene:S,route:route,focus:focus,viewOf:viewOf,hang:HANG,
   finir:function(){var k=0;while(fly&&k<20000){stepFly(1/60);k++}},
   sim:function(dt,n,cb){var out=[];for(var k=0;k<n&&fly;k++){if(cb)cb(k);if(fly)stepFly(dt);out.push([st.x,st.y,st.yaw])}return out},walkTo:function(x,y){walkTo(x,y)},entrer:function(){$('enter').click()}};
 })();
