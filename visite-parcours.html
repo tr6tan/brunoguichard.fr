@@ -173,10 +173,10 @@ function motif(mat,t){
 
 // --- itineraires : grille de 0,2 m sur les zones praticables, A*, puis lissage en lignes droites
 var GX0=-2.0,GY0=-0.4,GS=0.2,GW=Math.ceil((33.6-GX0)/GS),GH=Math.ceil((22.8-GY0)/GS),FREE=new Uint8Array(GW*GH);
-for(var gy=0;gy<GH;gy++)for(var gx=0;gx<GW;gx++)FREE[gy*GW+gx]=libre(GX0+(gx+.5)*GS,GY0+(gy+.5)*GS)?1:0;
+for(var gy=0;gy<GH;gy++)for(var gx=0;gx<GW;gx++){var cx_=GX0+(gx+.5)*GS,cy_=GY0+(gy+.5)*GS;FREE[gy*GW+gx]=(libre(cx_,cy_)&&libre(cx_+.07,cy_)&&libre(cx_-.07,cy_)&&libre(cx_,cy_+.07)&&libre(cx_,cy_-.07))?1:0}   // 7 cm de marge autour des obstacles
 function cellOf(x,y){return [Math.max(0,Math.min(GW-1,Math.floor((x-GX0)/GS))),Math.max(0,Math.min(GH-1,Math.floor((y-GY0)/GS)))]}
 function snap(x,y){if(libre(x,y))return[x,y];for(var r=.1;r<=2;r+=.1)for(var k=0;k<16;k++){var a=k*Math.PI/8,px=x+r*Math.cos(a),py=y+r*Math.sin(a);if(libre(px,py))return[px,py]}return null}
-function vue(a,b){var d=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(d/.03);for(var k=1;k<n;k++){var t=k/n;if(!libre(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t))return false}return true}
+function vue(a,b){var d=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(d/.03);for(var k=1;k<n;k++){var t=k/n,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;if(!libre(x,y))return false;if(t*d>.15&&(1-t)*d>.15&&!(libre(x+.06,y)&&libre(x-.06,y)&&libre(x,y+.06)&&libre(x,y-.06)))return false}return true}   // marge de 6 cm : les lignes droites ne rasent pas les angles
 function route(a,b){
   if(vue(a,b))return[a,b];
   var s=cellOf(a[0],a[1]),e=cellOf(b[0],b[1]),N=GW*GH,g=new Float32Array(N).fill(1e9),from=new Int32Array(N).fill(-1),done=new Uint8Array(N);
@@ -248,7 +248,11 @@ var HITMAT=new T.MeshBasicMaterial({visible:false});
 function devant(q){return snap(q.x+q.nx*2,q.y+q.ny*2)||[q.x,q.y]}
 function marche(a,b){var r=route(a,b);if(!r)return 1e9;var L=0;for(var k=1;k<r.length;k++)L+=Math.hypot(r[k][0]-r[k-1][0],r[k][1]-r[k-1][1]);return L}
 function placer(slots){
-  slots.push({room:2,x:22.5,y:8.4,z:1.5,nx:0,ny:-1},{room:2,x:24.9,y:8.4,z:1.5,nx:0,ny:-1});
+  // emplacements ajoutes ou corriges, controles par calcul : mur plein derriere, rien devant, pas de chevauchement (cadre et texte mural compris)
+  slots.push({room:2,x:23.54,y:8.9-0.0225,z:1.5,nx:0,ny:-1});          // panneau blanc de la salle 2 (face a y 8,9, 4,1 m de large : un seul tableau)
+  slots.push({room:1,x:11.72+0.0225,y:6.19,z:1.6,nx:1,ny:0});          // tete en T du mur central, face est (2,6 m de mur plein)
+  var s3=slots.filter(function(q){return q.room===3&&q.ny===1}).sort(function(a,b){return a.x-b.x});   // mur sud de la salle 3 : 4 tableaux repartis entre l'angle et la porte
+  [18.7,21.42,24.14,26.86].forEach(function(x,k){if(s3[k])s3[k].x=x});
   var ord=[]; for(var r=1;r<=4;r++){
     var rs=slots.filter(function(q){return q.room===r}), cur=ENT[r].slice();
     while(rs.length){var bi=0,bd=1e9; rs.forEach(function(q,k){var dd=marche(cur,devant(q)); if(dd<bd){bd=dd;bi=k}}); var q=rs.splice(bi,1)[0]; ord.push(q); cur=devant(q)}
