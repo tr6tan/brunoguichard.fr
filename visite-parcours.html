@@ -50,22 +50,13 @@ body.calm .top,body.calm .bas,body.calm .panel{opacity:0;pointer-events:none}
 .plan li button{display:grid;place-items:center;width:100%;height:40px;color:var(--c,#111);font-variant-numeric:tabular-nums}
 .plan li button:hover{background:#f1f1f1}
 .plan li button[aria-current="true"]{background:var(--c);color:#fff}
-.intro{--r:#c81e00;position:fixed;inset:0;z-index:10;transition:visibility 0s .9s}
-.intro[hidden]{display:none}
-.intro .vue{position:absolute;inset:0;background:#e9e5de url(parcours/seuil.webp) center top/cover;transition:opacity .9s ease}
-.intro.pret .vue{opacity:0}
-.cartel{position:absolute;left:0;right:0;bottom:0;background:#fff;padding:clamp(20px,2.6vw,36px) var(--m) calc(clamp(20px,2.6vw,36px) + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr auto auto;align-items:end;column-gap:clamp(24px,4vw,64px);transition:transform .9s cubic-bezier(.4,0,.2,1)}
-.intro.out{visibility:hidden;pointer-events:none}.intro.out .cartel{transform:translateY(100%)}
-.cartel h1{font-size:clamp(2.75rem,7.6vw,7.5rem);line-height:.95;letter-spacing:-.045em;font-weight:500;margin-left:-.05em;white-space:nowrap}
-.cartel p{grid-row:2;margin-top:12px;color:var(--mute);font-size:15px}
-.cartel label,.cartel #enter{grid-row:1/3}
-body.seuil .top,body.seuil .bas{opacity:0;pointer-events:none;visibility:hidden}
-.intro #enter{display:inline-flex;align-items:center;justify-content:center;height:64px;padding:0 34px;border:2px solid var(--r);border-radius:32px;color:var(--r);font-size:1.5rem;letter-spacing:-.02em;font-weight:500;transition:background .15s,color .15s}
+.intro{--r:#c81e00;position:fixed;inset:0;z-index:10;background:#fff;display:grid;place-items:center;padding:var(--m);transition:opacity .9s cubic-bezier(.4,0,.2,1)}
+.intro[hidden]{display:none}.intro.out{opacity:0;pointer-events:none}
+.intro .go{display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center}
+.intro .t{font-size:13px;color:var(--mute)}
+.intro #enter{display:inline-flex;align-items:center;gap:22px;height:64px;padding:0 34px;border:2px solid var(--r);border-radius:32px;color:var(--r);font-size:1.5rem;letter-spacing:-.02em;font-weight:500;transition:background .15s,color .15s}
 .intro #enter:hover:not(:disabled),.intro #enter:focus-visible{background:var(--r);color:#fff}
 .intro #enter:disabled{border-color:var(--line);color:var(--mute);cursor:default}
-.intro label{display:flex;align-items:center;gap:12px;min-height:64px;max-width:400px;text-align:left;font-size:15px;line-height:1.35;cursor:pointer}
-.intro label input{flex:none;width:20px;height:20px;accent-color:var(--ink);cursor:pointer}
-.intro label span span{display:block;white-space:nowrap;color:var(--mute)}
 .coarse{display:none}@media(max-width:700px){.opt2{display:none}}
 @media(hover:none),(pointer:coarse){.fine{display:none}.coarse{display:inline}}
 @media(max-width:1020px){
@@ -74,23 +65,13 @@ body.seuil .top,body.seuil .bas{opacity:0;pointer-events:none;visibility:hidden}
   .salles{grid-row:2;grid-column:1/3;justify-content:space-between;border-top:1px solid var(--line)}
   .plan{max-height:calc(100% - var(--bar) - 100px)}
 }
-@media(max-width:1020px){
-  .cartel{grid-template-columns:1fr auto;row-gap:20px}.cartel p{margin-top:-12px}
-  .cartel h1{grid-column:1/3;font-size:clamp(2.5rem,13.2vw,7rem)}.cartel p{grid-column:1/3}
-  .cartel label,.cartel #enter{grid-row:3}
-}
-@media(max-aspect-ratio:3/4){.intro .vue{background-image:url(parcours/seuil-haut.webp)}}
-@media(max-width:480px){
-  .cartel{grid-template-columns:1fr}.cartel h1,.cartel p{grid-column:1}.cartel #enter{height:56px}
-  .cartel label{grid-row:4;min-height:44px}
-}
 @media(max-width:700px){
   .top nav a.opt{display:none}
   .panel{left:0;width:auto;border-left:0;padding-left:var(--m)}
 }
 @media(max-width:350px){.top,.bas{font-size:13px}.top nav{gap:12px}}
-@media(prefers-reduced-motion:reduce){.top,.bas,.panel,.cartel,.intro,.intro .vue{transition:none}}
-</style></head><body class="seuil">
+@media(prefers-reduced-motion:reduce){.top,.bas,.panel{transition:none}}
+</style></head><body>
 <header class="top">
   <a class="name" href="index.html">Bruno Guichard</a>
   <nav aria-label="Navigation"><button id="cfbtn" type="button" aria-pressed="false" title="Sans effet de marche, pour éviter le mal au cœur">Confort</button><button id="planbtn" type="button" aria-expanded="false" aria-controls="plan">Plan</button><button id="helpbtn" type="button" aria-expanded="false" aria-controls="aide">Aide</button><a class="opt" href="visite.html">Grande halle</a><a href="index.html">Quitter<span class="opt2">&nbsp;la visite</span></a></nav>
@@ -126,7 +107,7 @@ body.seuil .top,body.seuil .bas{opacity:0;pointer-events:none;visibility:hidden}
   <button class="lbtn" id="lbtn" type="button" aria-expanded="false" aria-controls="list"><span>Liste des œuvres</span><span class="mute num">30</span></button>
   <ol id="list" hidden></ol>
 </aside>
-<div class="intro" id="intro"><div class="vue"></div><div class="cartel" id="cartel"><h1>Bruno Guichard</h1><p>30 peintures dans quatre salles</p><label><input type="checkbox" id="cfin"><span>Mode Confort<span>Sans effet de marche,<br>pour éviter le mal au cœur</span></span></label><button id="enter" type="button" disabled>Chargement</button></div></div>
+<div class="intro" id="intro"><div class="go"><button id="enter" type="button" disabled>Chargement</button></div></div>
 <script src="three.global.js"></script>
 <script src="oeuvres.js"></script>
 <script src="cadres.js"></script>
@@ -485,7 +466,7 @@ charge('parcours/textures.json').then(function(x){TEX=x},function(){}).then(func
     var me=new T.Mesh(geo,mat); S.add(me); if(!g.verre) SCENE.push(me); if(g.lm===1||g.lm===2||(!g.lm&&roomOf(g.p[0],-g.p[2])<2)) MASQ4.push(me);
   });
   return charge('parcours/slots.json').then(placer).then(function(){return Promise.all(LMWAIT)}).then(function(){capterEnv();return chargerMobilier()}).then(chauffer);
-}).then(function(){var b=$('enter');b.disabled=false;b.textContent='Entrer';requestAnimationFrame(function(){requestAnimationFrame(function(){$('intro').classList.add('pret')})})},function(){$('enter').textContent='Parcours indisponible'});
+}).then(function(){var b=$('enter');b.disabled=false;b.textContent='Entrer';},function(){$('enter').textContent='Parcours indisponible'});
 
 // --- etat, vol, regard
 var st={x:-1.2,y:4.5,yaw:0,pitch:0}, fly=null, focused=-1, auto=false, autoT=null, started=false;
@@ -520,7 +501,7 @@ function pas(k){   // clavier en mode Confort : un cran par appui
   while(n<1.5&&libre(st.x+Math.cos(a)*(n+.1),st.y+Math.sin(a)*(n+.1)))n+=.1;
   if(n>.15)fondu(st.x+Math.cos(a)*n,st.y+Math.sin(a)*n,null,st.pitch);
 }
-function setConfort(on,garder){CONFORT=on;$('cfbtn').setAttribute('aria-pressed',on);$('cfin').checked=on;keys={};if(on)document.body.classList.remove('calm');
+function setConfort(on,garder){CONFORT=on;$('cfbtn').setAttribute('aria-pressed',on);keys={};if(on)document.body.classList.remove('calm');
   if(garder)try{localStorage.setItem('confort',on?'1':'0')}catch(_){}
   if(on&&fly){var e=fly.p[fly.p.length-1];fondu(e[0],e[1],fly.yaw1,fly.pitch1);arrived()}}
 var curV=0;   // vitesse en cours (m/s) : un nouveau clic repart a cette vitesse, sans a-coup
@@ -619,13 +600,9 @@ addEventListener('pointerdown',function(e){if(!$('aide').hidden&&!$('aide').cont
 var uiAt=performance.now();function wakeUI(){uiAt=performance.now();document.body.classList.remove('calm')}
 ['pointermove','pointerdown','keydown','wheel','touchstart'].forEach(function(t){addEventListener(t,wakeUI,{passive:true})});
 setInterval(function(){if(!started||CONFORT||!$('aide').hidden||$('plan').classList.contains('open'))return;if(performance.now()-uiAt>3500)document.body.classList.add('calm')},400);
-// au seuil, l'image est decalee vers le haut pour que la porte reste centree au-dessus du cartel ; le decalage s'annule en entrant
-var DEC=0, DEC0=0, decAt=0;
-function cadrer(){var h=$('cartel').offsetHeight;DEC=DEC0=started?0:h/2}
-function decaler(t){if(started&&DEC>0){var k=s5((t-decAt)/900);DEC=k>=1?0:DEC0*(1-k)}if(DEC>0)C.setViewOffset(innerWidth,innerHeight,0,DEC,innerWidth,innerHeight);else if(C.view&&C.view.enabled)C.clearViewOffset()}
 addEventListener('keydown',function(e){if(!started&&e.key==='Enter'&&!/^(BUTTON|INPUT)$/.test(e.target.tagName))$('enter').click()});
-$('enter').onclick=function(){if(started)return;var it=$('intro');it.classList.add('out');setTimeout(function(){it.hidden=true},950);document.body.classList.remove('seuil');wakeUI();CV.focus();
-  if(CONFORT){flyTo([[st.x,st.y],[1.7,4.2]],.4,0);DEC=0;started=true}else{started=true;decAt=performance.now();DEC0=DEC;flyTo([[st.x,st.y],[1.7,4.2]],.4,0)}};
+$('enter').onclick=function(){if(started)return;var it=$('intro');it.classList.add('out');setTimeout(function(){it.hidden=true},950);wakeUI();CV.focus();
+  started=true;flyTo([[st.x,st.y],[1.7,4.2]],.4,0)};
 
 // --- souris, doigt, molette, clavier
 var down=null,drag=false,RAY=new T.Raycaster(),NDC=new T.Vector2(),PTR={};
@@ -657,8 +634,8 @@ addEventListener('keydown',function(e){
 });
 addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false});
 addEventListener('blur',function(){keys={}});
-$('cfbtn').onclick=function(){setConfort(!CONFORT,true)};$('cfin').onchange=function(){setConfort(this.checked,true)};setConfort(CONFORT);
-function resize(){var w=innerWidth,h=innerHeight;R.setSize(w,h,false);C.aspect=w/h;C.fov=C.aspect<.8?72:(C.aspect<1.2?64:55);C.updateProjectionMatrix();if(!started)cadrer()}
+$('cfbtn').onclick=function(){setConfort(!CONFORT,true)};setConfort(CONFORT);
+function resize(){var w=innerWidth,h=innerHeight;R.setSize(w,h,false);C.aspect=w/h;C.fov=C.aspect<.8?72:(C.aspect<1.2?64:55);C.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
 
 
@@ -693,7 +670,7 @@ CV.addEventListener('pointerleave',function(){hoverQ=null;lastPtr=null;HOV.want=
 // --- rendu a la demande : on compare ce qui influe sur l'image ; a l'arret, rien n'est recalcule (batterie, chaleur)
 var VU=[], vuAt=0;
 function change(t){
-  var n=[st.x,st.y,C.rotation.x,C.rotation.y,C.fov,C.aspect,innerWidth,innerHeight,DEC,REV,HQ?1:0,MQ,R.toneMappingExposure,DEH.uLe.value,DEH.uSa.value,DEH.uTe.value.x,DEH.uTe.value.y,DEH.uTe.value.z,
+  var n=[st.x,st.y,C.rotation.x,C.rotation.y,C.fov,C.aspect,innerWidth,innerHeight,REV,HQ?1:0,MQ,R.toneMappingExposure,DEH.uLe.value,DEH.uSa.value,DEH.uTe.value.x,DEH.uTe.value.y,DEH.uTe.value.z,
     DEHORS?DEHORS.fond.position.x:0,DEHORS?DEHORS.fond.position.z:0,HOV.i,HOV.k,MARK.vis,MARK.vis>0?MARK.m.position.x:0,MARK.vis>0?MARK.m.position.z:0],o=t-vuAt>2000;
   for(var k=0;k<n.length&&!o;k++)if(VU[k]===undefined||Math.abs(n[k]-VU[k])>4e-4)o=true;
   if(o){VU=n;vuAt=t}return o;
@@ -727,7 +704,7 @@ function loop(t){
     var cx=Math.cos(st.yaw), sy=Math.sin(st.yaw), dx=(fx*cx-fy*sy)*v, dy=(fx*sy+fy*cx)*v;
     if(dx&&libre(st.x+dx,st.y)) st.x+=dx; if(dy&&libre(st.x,st.y+dy)) st.y+=dy;
   }
-  decaler(t);C.position.set(st.x,EYE,-st.y);
+  C.position.set(st.x,EYE,-st.y);
   C.rotation.order='YXZ'; C.rotation.y=st.yaw-Math.PI/2; C.rotation.x=st.pitch;
   var bouge=!!fly||!!(down&&drag)||keys['arrowup']||keys['arrowdown']||keys['arrowleft']||keys['arrowright']||keys['z']||keys['q']||keys['s']||keys['d']||keys['w']||keys['a'];
   if(bouge)stillAt=t;var hqOn=t-stillAt>250; if(hqOn!==HQ){HQ=hqOn;R.setPixelRatio(HQ?Math.min(PR*2,Math.sqrt(8.3e6/Math.max(1,innerWidth*innerHeight)),4):PR*MQ)}
