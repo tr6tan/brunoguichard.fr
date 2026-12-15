@@ -211,6 +211,19 @@ function relief(mat,d){
   });
 }
 
+// --- salle 2 : vraies matieres (parcours/brute, v3/brute) projetees en metres. [image, largeur en m, hauteur en m, axe du fil 0=x 1=y 2=z ou -1]
+var BRUTE={bois_vieux_x:['poutre',.62,1.9,0],bois_vieux_y:['poutre',.62,1.9,1],bois_vieux_z:['poutre',.62,1.9,2],planches:['planche',1.1,2.2,0],chaux_patinee:['chaux',2.6,2.6,-1],brique_enduite:['colonne',1.1,1.1,-1],microciment_clair:['sol',3.1,3.1,-1],'terre_cuite.001':['colonne',1.1,1.1,-1]}, BTEX={};
+function photo(mat,d){
+  var t=BTEX[d[0]];if(!t){t=BTEX[d[0]]=new T.TextureLoader().load('parcours/brute/'+d[0]+'.webp');t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=PETIT?4:R.capabilities.getMaxAnisotropy()}
+  mat.color.set(0xffffff);patch(mat,'photo'+d[3],function(sh){
+    sh.uniforms.uPh={value:t};sh.uniforms.uPt={value:new T.Vector2(1/d[1],1/d[2])};
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWp=vec3(transformed.x,-transformed.z,transformed.y);');
+    var uv=d[3]<0?['vWp.yz','vWp.xz','vWp.xy']:[0,1,2].map(function(k){var a=[0,1,2].filter(function(i){return i!==k}),f=d[3]===k?a[1]:d[3],g=a.filter(function(i){return i!==f})[0],c='xyz';return 'vec2(vWp.'+c[g]+'+ph,vWp.'+c[f]+'+ph*3.7)'});
+    sh.fragmentShader='varying vec3 vWp;uniform sampler2D uPh;uniform vec2 uPt;\n'+sh.fragmentShader.replace('#include <map_fragment>',['#include <map_fragment>',
+      ' vec3 pn = abs( normalize( cross( dFdx( vWp ), dFdy( vWp ) ) ) ); pn = pow( pn, vec3( 6.0 ) ); pn /= pn.x + pn.y + pn.z;',
+      d[3]===1?' float ph = .37 * ( vWp.z < 3.955 ? floor( ( vWp.x - 19.1 ) / 2.8 ) : 7.0 + floor( ( vWp.x - 19.6 ) / .5 ) );':' const float ph = 0.0;',   // une planche de bois differente par poutre et par solive
+      ' diffuseColor.rgb *= texture2D( uPh, '+uv[0]+' * uPt ).rgb * pn.x + texture2D( uPh, '+uv[1]+' * uPt ).rgb * pn.y + texture2D( uPh, '+uv[2]+' * uPt ).rgb * pn.z;'].join('\n'))})}
+
 // --- dehors : photo panoramique projetee sur un vrai sol, terrasse et graminees au premier plan, lumiere accordee a la salle ou l'on se trouve
 // par salle : surexposition (vu de l'interieur le dehors eblouit un peu), teinte, saturation
 var DEHV=[[1.55,[1,1.01,1.03],.8],[1.8,[1.01,1,.98],.8],[1.9,[1.08,.99,.84],.82],[1.55,[1.03,1,.95],.8]];
@@ -469,7 +482,7 @@ charge('parcours/textures.json').then(function(x){TEX=x},function(){}).then(func
     else if(g.u&&LMT&&g.lm>0){
       geo.setAttribute('uv1',new T.Float32BufferAttribute(g.u,2));
       mat=new T.MeshStandardMaterial({color:col,lightMap:LMT[g.lm-1],lightMapIntensity:(d.lm.gains?d.lm.gains[g.lm-1]:d.lm.gain)*Math.PI,roughness:rugosite(g.nom),metalness:/acier|bronze|fonte_noire/.test(g.nom)?.6:0,side:T.DoubleSide});
-      sansIrradianceIBL(mat,g.lm); if(TEX[g.nom]) motif(mat,TEX[g.nom]); if(MURS[g.nom]) relief(mat,MURS[g.nom]); mat.dithering=true; PARSALLE[g.lm].push(mat);
+      sansIrradianceIBL(mat,g.lm); if(g.lm===2&&BRUTE[g.nom]){photo(mat,BRUTE[g.nom]);if(BRUTE[g.nom][0]==='chaux')relief(mat,['chaux',1.5,.05,.03]);if(BRUTE[g.nom][0]==='colonne')relief(mat,['chaux',.9,.05,.03])}else{if(TEX[g.nom]) motif(mat,TEX[g.nom]); if(MURS[g.nom]) relief(mat,MURS[g.nom])} mat.dithering=true; PARSALLE[g.lm].push(mat);
     }
     else if(g.l){
       var b=atob(g.l), a=new Float32Array(b.length), WARM=[1.0,0.972,0.925]; for(var i=0;i<b.length;i++) a[i]=lut[b.charCodeAt(i)]*WARM[i%3];   // lumiere un peu chaude, comme la halle
