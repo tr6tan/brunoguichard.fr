@@ -117,8 +117,22 @@ var T=THREE, CV=$('c'), R=new T.WebGLRenderer({canvas:CV,antialias:true}); var P
 // courbe de rendu neutre de la halle (Khronos PBR Neutral) : couleurs fideles, blancs qui montent sans bruler
 T.ShaderChunk.tonemapping_pars_fragment=T.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
  'vec3 CustomToneMapping( vec3 color ) {\n color *= toneMappingExposure;\n float x = min( color.r, min( color.g, color.b ) );\n float off = x < 0.08 ? x - 6.25 * x * x : 0.04;\n color -= off;\n float peak = max( color.r, max( color.g, color.b ) );\n if ( peak < 0.76 ) return color;\n float d = 0.24;\n float np = 1.0 - d * d / ( peak + d - 0.76 );\n color *= np / peak;\n float g = 1.0 - 1.0 / ( 0.15 * ( peak - np ) + 1.0 );\n return mix( color, vec3( np ), g );\n}');
-R.toneMapping=T.CustomToneMapping; R.toneMappingExposure=0.95;
+R.toneMapping=T.CustomToneMapping; R.toneMappingExposure=0.82;
 var S=new T.Scene(); S.background=new T.Color(0xcfd6dc);
+// ciel vu par les fenetres : degrade du zenith a l'horizon, lisiere d'arbres lointaine, sol de jardin (sphere autour des salles)
+(function(){
+  var c=document.createElement('canvas');c.width=2048;c.height=1024;var g=c.getContext('2d'),H=512;
+  var gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#8fa9c2');gr.addColorStop(.62,'#c9d6e0');gr.addColorStop(1,'#eef1ef');g.fillStyle=gr;g.fillRect(0,0,2048,H);
+  var gs=g.createLinearGradient(0,H,0,1024);gs.addColorStop(0,'#c4c3b0');gs.addColorStop(.12,'#aeb09a');gs.addColorStop(1,'#8f937d');g.fillStyle=gs;g.fillRect(0,H,2048,H);
+  // lisiere d'arbres : bruit fractal a haute frequence (cimes irregulieres), voilee par la distance
+  var seed=7;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
+  function bruit(n,lis){var a=[],v=0;for(var i=0;i<n;i++){v+=(rnd()-.5);a.push(v)}var o=[];for(i=0;i<n;i++){var sm=0,w=0;for(var k=-lis;k<=lis;k++){var j=(i+k+n)%n;sm+=a[j];w++}o.push(sm/w)}var mn=Math.min.apply(null,o),mx=Math.max.apply(null,o);return o.map(function(x){return(x-mn)/(mx-mn||1)})}
+  function lisiere(col,base,amp,lis,grain){var b=bruit(1025,lis);g.fillStyle=col;g.beginPath();g.moveTo(0,H+4);for(var i=0;i<=1024;i++){var x=i*2,h=base+amp*b[i]+grain*(rnd()-.5);g.lineTo(x,H-h)}g.lineTo(2048,H+4);g.closePath();g.fill()}
+  lisiere('rgba(170,180,168,.7)',9,10,18,2.2);lisiere('rgba(128,142,122,.85)',4,8,10,2.6);lisiere('#788470',1,5,6,2);
+  var t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;
+  var sky=new T.Mesh(new T.SphereGeometry(90,48,24),new T.MeshBasicMaterial({map:t,side:T.BackSide,depthWrite:false,fog:false}));
+  sky.position.set(15.8,1.6,-11.3);sky.renderOrder=-1;S.add(sky);
+})();
 var C=new T.PerspectiveCamera(62,innerWidth/innerHeight,0.05,120); S.add(C);
 var hemi=new T.HemisphereLight(0xfff4e8,0xd2c8ba,1.6); S.add(hemi);
 var sun=new T.DirectionalLight(0xfff0dc,1.6); sun.position.set(-8,14,-22); S.add(sun);
@@ -159,8 +173,9 @@ var GL_COMMON='varying vec3 vWp; uniform vec3 uC1,uC2,uMo,uSc; uniform vec4 uBr;
 function patch(mat,key,fn){var L=mat.userData.patches||(mat.userData.patches=[]);L.push([key,fn]);
   mat.onBeforeCompile=function(sh){L.forEach(function(q){q[1](sh)})};mat.customProgramCacheKey=function(){return L.map(function(q){return q[0]}).join('+')};mat.needsUpdate=true}
 // sur les surfaces cuites, la carte de lumiere donne deja la lumiere diffuse : on garde seulement les reflets de l'environnement
-var LFM=T.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );','');
-function sansIrradianceIBL(mat){patch(mat,'reflets',function(sh){sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_maps>',LFM)})}
+var LFM=T.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );','').replace('vec3 lightMapIrradiance = lightMapTexel.rgb * lightMapIntensity;','vec3 lightMapIrradiance = lightMapTexel.rgb * lightMapIntensity * uTint;');
+var TEINTE={1:[1,.985,.955],2:[1,.972,.925],3:[1,.972,.925],4:[1,.965,.91]};   // teinte de la lumiere cuite par salle (critique scenographe)
+function sansIrradianceIBL(mat,salle){var tv=new T.Vector3().fromArray(TEINTE[salle]||[1,1,1]);patch(mat,'reflets',function(sh){sh.uniforms.uTint={value:tv};sh.fragmentShader='uniform vec3 uTint;\n'+sh.fragmentShader.replace('#include <lights_fragment_maps>',LFM)})}
 function motif(mat,t){
   function C(a){return new T.Color().setRGB(a[0],a[1],a[2],T.LinearSRGBColorSpace)}
   var u={uC1:{value:C(t.c1)},uC2:{value:C(t.c2)},uMo:{value:C(t.mo||[0,0,0])},
@@ -224,18 +239,19 @@ var SHTEX=(function(){var c=cvs(256,256),g=c.getContext('2d');g.fillStyle='#000'
   g.shadowColor='rgba(72,72,72,1)';g.shadowBlur=30;g.fillRect(38-1000,38,180,180);g.shadowColor='rgba(70,70,70,1)';g.shadowBlur=9;g.fillRect(39-1000,39,178,178);return new T.CanvasTexture(c)})();
 var SHMAT=new T.MeshBasicMaterial({color:0x1a130a,alphaMap:SHTEX,transparent:true,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
 var RELIEF={rlf:{value:5.2},rls:{value:.95},rlg:{value:.08}};
-function paintRelief(m){
+function paintRelief(m,k){
+  var uK={value:k||1};
   m.onBeforeCompile=function(sh){
-    sh.uniforms.rlf=RELIEF.rlf;sh.uniforms.rls=RELIEF.rls;sh.uniforms.rlg=RELIEF.rlg;
+    sh.uniforms.rlf=RELIEF.rlf;sh.uniforms.rls=RELIEF.rls;sh.uniforms.rlg=RELIEF.rlg;sh.uniforms.uK=uK;
     sh.vertexShader='varying vec3 vObjView;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vObjView = ( inverse( modelMatrix ) * vec4( cameraPosition, 1.0 ) ).xyz - transformed;');
-    sh.fragmentShader='varying vec3 vObjView;\nuniform float rlf;\nuniform float rls;\nuniform float rlg;\n'+sh.fragmentShader.replace('#include <map_fragment>',[
+    sh.fragmentShader='varying vec3 vObjView;\nuniform float rlf;\nuniform float rls;\nuniform float rlg;\nuniform float uK;\n'+sh.fragmentShader.replace('#include <map_fragment>',[
       '#include <map_fragment>','#ifdef USE_MAP',' vec2 ts = 1.0 / vec2( textureSize( map, 0 ) );',' const vec3 LW = vec3( 0.299, 0.587, 0.114 );',
       ' float hl = dot( texture2D( map, vMapUv - vec2( ts.x, 0.0 ) ).rgb, LW ), hr = dot( texture2D( map, vMapUv + vec2( ts.x, 0.0 ) ).rgb, LW );',
       ' float hd = dot( texture2D( map, vMapUv - vec2( 0.0, ts.y ) ).rgb, LW ), hu = dot( texture2D( map, vMapUv + vec2( 0.0, ts.y ) ).rgb, LW );',
       ' vec3 rn = normalize( vec3( ( hl - hr ) * rlf, ( hd - hu ) * rlf, 1.0 ) );',' vec3 rL = normalize( vec3( 0.0, 0.62, 0.78 ) );',
       ' float rsh = 1.0 + rls * ( dot( rn, rL ) - rL.z );',' diffuseColor.rgb *= clamp( rsh, 0.72, 1.22 );',
       ' vec3 rV = normalize( vObjView ), rH = normalize( rL + rV );',' float rsp = pow( max( dot( rn, rH ), 0.0 ), 48.0 ) * clamp( length( rn.xy ) * 5.0, 0.0, 1.0 );',
-      ' diffuseColor.rgb += rlg * rsp;','#endif'].join('\n'));
+      ' diffuseColor.rgb += rlg * rsp;',' diffuseColor.rgb *= uK * mix( 0.88, 1.0, vMapUv.y );','#endif'].join('\n'));
   };
   m.customProgramCacheKey=function(){return 'relief'};
 }
@@ -287,7 +303,7 @@ function placer(slots){
     var sh=new T.Mesh(new T.PlaneGeometry((pw+2*ext+.02)/.7,(ph+2*ext+.02)/.7),SHMAT); sh.position.set(.3*zF,-.9*zF,.0025); g.add(sh);
     // face peinte : image telle quelle, relief de la touche
     var tex=TL.load('art/'+o.n+'-560.webp'); tex.colorSpace=T.SRGBColorSpace; tex.anisotropy=ANI;
-    var pmat=new T.MeshBasicMaterial({map:tex,toneMapped:false}); paintRelief(pmat);
+    var pmat=new T.MeshBasicMaterial({map:tex,toneMapped:false}); paintRelief(pmat,{1:1,2:.85,3:.88,4:.9}[q.room]);
     var pm=new T.Mesh(new T.PlaneGeometry(pw,ph),pmat); pm.position.z=zc+th+.0008; pm.userData.i=i; lift.add(pm); PICK.push(pm);
     // texte mural : a droite du tableau, le pied sur le bas du cadre
     var cx=(i%CART.cols)*CCW, cy=Math.floor(i/CART.cols)*CCH; drawVinyl(AG,cx,cy,CCW,o.n);
@@ -358,7 +374,7 @@ charge('parcours/textures.json').then(function(x){TEX=x},function(){}).then(func
     else if(g.u&&LMT&&g.lm>0){
       geo.setAttribute('uv1',new T.Float32BufferAttribute(g.u,2));
       mat=new T.MeshStandardMaterial({color:col,lightMap:LMT[g.lm-1],lightMapIntensity:d.lm.gain*Math.PI,roughness:rugosite(g.nom),metalness:/acier|bronze|fonte_noire/.test(g.nom)?.6:0,side:T.DoubleSide});
-      sansIrradianceIBL(mat); if(TEX[g.nom]) motif(mat,TEX[g.nom]); PARSALLE[g.lm].push(mat);
+      sansIrradianceIBL(mat,g.lm); if(TEX[g.nom]) motif(mat,TEX[g.nom]); PARSALLE[g.lm].push(mat);
     }
     else if(g.l){
       var b=atob(g.l), a=new Float32Array(b.length), WARM=[1.0,0.972,0.925]; for(var i=0;i<b.length;i++) a[i]=lut[b.charCodeAt(i)]*WARM[i%3];   // lumiere un peu chaude, comme la halle
@@ -559,6 +575,7 @@ function loop(t){
   C.rotation.order='YXZ'; C.rotation.y=st.yaw-Math.PI/2; C.rotation.x=st.pitch;
   var bouge=!!fly||!!(down&&drag)||keys['arrowup']||keys['arrowdown']||keys['arrowleft']||keys['arrowright']||keys['z']||keys['q']||keys['s']||keys['d']||keys['w']||keys['a'];
   if(bouge)stillAt=t;var hqOn=t-stillAt>250; if(hqOn!==HQ){HQ=hqOn;R.setPixelRatio(HQ?Math.min(PR*2,Math.sqrt(8.3e6/Math.max(1,innerWidth*innerHeight)),4):PR);R.setSize(innerWidth,innerHeight,false)}
+  var ex={0:.82,1:1.15,2:1.05,3:1.08}[roomOf(st.x,st.y)]; R.toneMappingExposure+=(ex-R.toneMappingExposure)*(1-Math.exp(-dt*2.5));   // exposition par salle
   hoverTest();hovStep(dt);markStep(dt);
   hud();
   R.render(S,C); requestAnimationFrame(loop);
