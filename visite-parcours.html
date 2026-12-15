@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta name="robots" content="noindex"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Parcours 4 salles, Bruno Guichard</title>
+<style>
+html,body{margin:0;height:100%;background:#111;overflow:hidden;font-family:-apple-system,Helvetica,Arial,sans-serif;color:#fff}
+canvas{display:block;touch-action:none}
+#hud{position:fixed;left:16px;bottom:14px;font-size:13px;opacity:.75;line-height:1.5;pointer-events:none}
+#salle{position:fixed;left:16px;top:14px;font-size:15px;font-weight:600;letter-spacing:.02em}
+#charge{position:fixed;inset:0;display:grid;place-items:center;background:#111;font-size:14px}
+</style></head><body>
+<div id="charge">Chargement du parcours…</div><div id="salle"></div>
+<div id="hud">Glisser : regarder · Flèches ou ZQSD : avancer · Maj : courir</div>
+<script src="three.global.js"></script>
+<script>
+(function(){
+var T=THREE, R=new T.WebGLRenderer({antialias:true}); R.setPixelRatio(Math.min(devicePixelRatio,2)); R.setSize(innerWidth,innerHeight);
+R.toneMapping=T.ACESFilmicToneMapping; R.toneMappingExposure=0.8; document.body.appendChild(R.domElement);
+var S=new T.Scene(); S.background=new T.Color(0xcfd6dc);
+var C=new T.PerspectiveCamera(68,innerWidth/innerHeight,0.05,120); S.add(C);
+var hemi=new T.HemisphereLight(0xfff4e8,0xd2c8ba,1.6); S.add(hemi);
+var sun=new T.DirectionalLight(0xfff0dc,1.6); sun.position.set(-8,14,-22); S.add(sun);
+// --- zones praticables (repere Blender x,y ; salle = 14 x 9, ecart 3,6)
+var G=3.6, X2=14+G, Y3=9+G, m=0.3;
+var rooms=[['Salle 1 · Blanche',0,0],['Salle 2 · Brute',X2,0],['Salle 3 · Cerisier',X2,Y3],['Salle 4 · Charpente',0,Y3]];
+var walk=[];
+rooms.forEach(function(r){walk.push([r[1]+m,r[2]+m,r[1]+14-m,r[2]+9-m])});
+walk.push([-1.7,3.95,0.3,5.05],[13.7,3.95,X2+0.3,5.05],[X2+11.15,8.7,X2+12.05+0.0,Y3+0.3],[13.7,Y3+3.95,X2+0.3,Y3+5.05],[-1.7,Y3+3.95,0.3,Y3+5.05]);
+var rect=[
+ [0,6.28,11.72,6.52],[11.48,5.1,11.72,7.7],[0.4,8.45,5.4,9],                      // salle 1 : epine, tete en T, boiserie
+ [X2+10.2,3.2,X2+11.0,5.8],[X2+6.6,5.1,X2+7.05,5.55],[X2+4.0,8.4,X2+8.2,9.0],      // salle 2 : banc, socle, panneau
+ [X2+4.2,Y3+7.9,X2+6.6,Y3+8.4],[X2+9.6,Y3+7.4,X2+10.7,Y3+7.9],                  // salle 3 : meuble, socles
+ [3.5,Y3+4.4,9.5,Y3+4.6]];                                                      // salle 4 : cloison
+var circ=[];
+[1.5,4.5,7.5].forEach(function(y){circ.push([X2+12.4,y,0.55])});
+[1.75,5.25,8.75,12.25].forEach(function(x){[3,6].forEach(function(y){circ.push([X2+x,Y3+y,0.32])})});
+function libre(x,y){
+  var ok=false; for(var i=0;i<walk.length;i++){var w=walk[i]; if(x>=w[0]&&x<=w[2]&&y>=w[1]&&y<=w[3]){ok=true;break}}
+  if(!ok) return false;
+  for(i=0;i<rect.length;i++){var r=rect[i]; if(x>r[0]-0.2&&x<r[2]+0.2&&y>r[1]-0.2&&y<r[3]+0.2) return false}
+  for(i=0;i<circ.length;i++){var c=circ[i]; if(Math.hypot(x-c[0],y-c[1])<c[2]+0.2) return false}
+  return true;
+}
+// --- chargement de la geometrie
+
+var GL_COMMON='varying vec3 vWp; uniform vec3 uC1,uC2,uMo,uSc; uniform vec4 uBr; uniform vec2 uRot;'+
+'float h13(vec3 p){p=fract(p*0.3183099+.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}'+
+'float h12(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}'+
+'float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);'+
+'return mix(mix(mix(h13(i),h13(i+vec3(1,0,0)),f.x),mix(h13(i+vec3(0,1,0)),h13(i+vec3(1,1,0)),f.x),f.y),mix(mix(h13(i+vec3(0,0,1)),h13(i+vec3(1,0,1)),f.x),mix(h13(i+vec3(0,1,1)),h13(i+vec3(1,1,1)),f.x),f.y),f.z);}'+
+'vec3 motifNoise(vec3 p){vec3 q=p*uSc;float a=.5,s=0.,w=0.;for(int i=0;i<5;i++){s+=a*vn(q);w+=a;q*=2.0;a*=.55;}float t=clamp(((s/w)-.5)*2.2+.5,0.,1.);return mix(uC1,uC2,t);}'+
+'vec3 motifBrick(vec3 p){float cx=cos(uRot.x),sx=sin(uRot.x);vec3 q=vec3(p.x,cx*p.y-sx*p.z,sx*p.y+cx*p.z);float cz=cos(uRot.y),sz=sin(uRot.y);q=vec3(cz*q.x-sz*q.y,sz*q.x+cz*q.y,q.z);'+
+'float row=floor(q.y/uBr.y);float u=q.x/uBr.x+mod(row,2.0)*uBr.w;float bu=fract(u),bv=fract(q.y/uBr.y);'+
+'float d=min(min(bu,1.-bu)*uBr.x,min(bv,1.-bv)*uBr.y);float aa=max(fwidth(q.x),fwidth(q.y))*.7+1e-4;float m=smoothstep(uBr.z*.5-aa,uBr.z*.5+aa,d);'+
+'return mix(uMo,mix(uC1,uC2,h12(vec2(floor(u),row))),m);}';
+function motif(mat,t){
+  function C(a){return new T.Color().setRGB(a[0],a[1],a[2],T.LinearSRGBColorSpace)}
+  var u={uC1:{value:C(t.c1)},uC2:{value:C(t.c2)},uMo:{value:C(t.mo||[0,0,0])},
+    uSc:{value:new T.Vector3().fromArray(t.sc||[1,1,1])},uBr:{value:new T.Vector4().fromArray(t.br||[1,1,.01,0])},uRot:{value:new T.Vector2().fromArray(t.rot||[0,0])}};
+  var call=t.t==='brick'?'motifBrick(vWp)':'motifNoise(vWp)';
+  mat.onBeforeCompile=function(sh){
+    Object.assign(sh.uniforms,u);
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWp=vec3(transformed.x,-transformed.z,transformed.y);');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n'+GL_COMMON).replace('vec4 diffuseColor = vec4( diffuse, opacity );','vec4 diffuseColor = vec4( '+call+', opacity );');
+  };
+  mat.customProgramCacheKey=function(){return 'motif_'+t.t};
+  mat.needsUpdate=true;
+}
+function charge(u){return fetch(u).then(function(r){if(!r.ok)throw 0;return r.json()})}
+var TEX={};
+charge('parcours/textures.json').then(function(x){TEX=x},function(){}).then(function(){return charge('parcours/parcours_lumiere.json')}).catch(function(){return charge('parcours/parcours.json')}).then(function(d){
+  var gain=d.gain||1, lut=[]; for(var k=0;k<256;k++) lut.push(Math.pow(k/255,2.2)*gain+(d.gain?0.3:0));
+  if(d.gain){S.remove(hemi);S.remove(sun)}
+  d.materiaux.forEach(function(g){
+    var geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(g.p,3));
+    geo.setAttribute('normal',new T.Float32BufferAttribute(g.n,3));
+    var col=new T.Color().setRGB(g.couleur[0],g.couleur[1],g.couleur[2],T.LinearSRGBColorSpace);
+    var mat;
+    if(g.verre) mat=new T.MeshBasicMaterial({color:0xcfe0ec,transparent:true,opacity:.14,depthWrite:false,side:T.DoubleSide});
+    else if(g.emissif) mat=new T.MeshBasicMaterial({color:0xffffff});
+    else if(g.l){
+      var b=atob(g.l), a=new Float32Array(b.length); for(var i=0;i<b.length;i++) a[i]=lut[b.charCodeAt(i)];
+      geo.setAttribute('color',new T.BufferAttribute(a,3));
+      mat=new T.MeshBasicMaterial({color:col,vertexColors:true,side:T.DoubleSide});
+      if(TEX[g.nom]) motif(mat,TEX[g.nom]);
+    } else mat=new T.MeshStandardMaterial({color:col,roughness:.85,metalness:0,side:T.DoubleSide});
+    S.add(new T.Mesh(geo,mat));
+  });
+  document.getElementById('charge').style.display='none';
+});
+// --- deplacement
+var st={x:-1.2,y:4.5,yaw:0,pitch:0}; // x,y Blender ; yaw 0 = vers +x
+var keys={}; addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true}); addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false});
+var drag=null; R.domElement.addEventListener('pointerdown',function(e){drag={x:e.clientX,y:e.clientY}});
+addEventListener('pointerup',function(){drag=null});
+addEventListener('pointermove',function(e){if(!drag)return; st.yaw-=(e.clientX-drag.x)*0.005; st.pitch=Math.max(-1.1,Math.min(1.1,st.pitch-(e.clientY-drag.y)*0.005)); drag={x:e.clientX,y:e.clientY}});
+var tch=null; // joystick tactile simple : deux doigts = avancer
+addEventListener('resize',function(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()});
+var last=performance.now(), lbl=document.getElementById('salle');
+function nom(){ for(var i=0;i<rooms.length;i++){var r=rooms[i]; if(st.x>=r[1]&&st.x<=r[1]+14&&st.y>=r[2]&&st.y<=r[2]+9) return r[0]} return '' }
+function loop(t){
+  var dt=Math.min(0.05,(t-last)/1000); last=t;
+  var v=(keys['shift']?3.2:1.6)*dt, fx=0, fy=0;
+  if(keys['arrowup']||keys['z']||keys['w']) fx+=1; if(keys['arrowdown']||keys['s']) fx-=1;
+  if(keys['q']||keys['a']) fy+=1; if(keys['d']) fy-=1;
+  if(keys['arrowleft']) st.yaw+=1.6*dt; if(keys['arrowright']) st.yaw-=1.6*dt;
+  var cx=Math.cos(st.yaw), sy=Math.sin(st.yaw);
+  var dx=(fx*cx-fy*sy)*v, dy=(fx*sy+fy*cx)*v;
+  if(libre(st.x+dx,st.y)) st.x+=dx; if(libre(st.x,st.y+dy)) st.y+=dy;
+  C.position.set(st.x,1.6,-st.y);
+  C.rotation.order='YXZ'; C.rotation.y=st.yaw-Math.PI/2; C.rotation.x=st.pitch;
+  var n=nom(); if(lbl.textContent!==n) lbl.textContent=n;
+  window.__parcours={st:st,libre:libre,cam:C,renderer:R,scene:S};
+  R.render(S,C); requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+</script></body></html>
