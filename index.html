@@ -74,7 +74,7 @@ section{padding-top:clamp(72px,10vw,144px)}
 .lead{grid-column:4/12;font-size:var(--t2);line-height:1.12;letter-spacing:-.03em;text-wrap:balance}
 .lead + p{grid-column:4/12;margin-top:clamp(20px,2.4vw,32px)}
 
-.rows{grid-column:4/13}
+.rows{grid-column:4/13}.lead + .rows{margin-top:clamp(28px,3.2vw,48px)}
 .rows li{border-top:1px solid var(--line)}.rows li:last-child{border-bottom:1px solid var(--line)}
 .rows a{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));column-gap:var(--g);padding:14px 0}
 .rows a span{grid-column:1/3;color:var(--mute)}.rows a b{grid-column:3/10;font-weight:400}
@@ -167,13 +167,13 @@ dialog.lb[open]{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid
 <a class="skip" href="#oeuvres">Aller aux œuvres</a>
 <header class="grid">
   <a class="name" href="#top">Bruno Guichard</a>
-  <nav aria-label="Navigation principale"><a href="#oeuvres">Œuvres</a><a href="visite.html">Visite</a><a href="#contact">Contact</a></nav>
+  <nav aria-label="Navigation principale"><a href="#oeuvres">Œuvres</a><a href="#visite">Visite</a><a href="#contact">Contact</a></nav>
 </header>
 <main id="top">
   <div class="open grid">
     <h1>Bruno Guichard <span>Peintures</span></h1>
     <p class="folio num" aria-hidden="true">01</p>
-    <p class="cap"><span>Sans titre 01</span><a href="#oeuvres">30 œuvres</a><a href="visite.html">Visite virtuelle</a></p>
+    <p class="cap"><span>Sans titre 01</span><a href="#oeuvres">30 œuvres</a><a href="visite-parcours.html">Visite virtuelle</a></p>
     <a class="pic" href="art/01.webp" data-open="01" aria-label="Agrandir : Sans titre 01"><img src="art/01.webp" srcset="art/01-560.webp 560w, art/01.webp 824w" sizes="(max-width:700px) 92vw, 55vw" width="824" height="760" fetchpriority="high" alt="Bruno Guichard, Sans titre 01, peinture abstraite" style="background:#e82404"></a>
   </div>
 
@@ -236,9 +236,12 @@ dialog.lb[open]{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid
   </section>
 
   <section id="visite" class="grid" aria-labelledby="h-visite">
-    <div class="head"><h2 id="h-visite">Visite</h2><p>Une grande halle d'exposition</p></div>
-    <p class="lead">30 tableaux sont accrochés dans une galerie en trois dimensions. On s’y déplace à la souris, au clavier ou au doigt.</p>
-    <p><a class="u" href="visite.html">Ouvrir la visite virtuelle</a></p>
+    <div class="head"><h2 id="h-visite">Visite</h2><p>Deux lieux d’exposition en trois dimensions</p></div>
+    <p class="lead">Les 30 tableaux sont accrochés dans deux lieux imaginaires. On s’y déplace à la souris, au clavier ou au doigt.</p>
+    <ul class="rows">
+      <li><a href="visite-parcours.html"><span>Parcours</span><b>Quatre salles</b></a></li>
+      <li><a href="visite.html"><span>Grande halle</span><b>Une seule salle</b></a></li>
+    </ul>
   </section>
 
   <section id="contact" class="grid" aria-labelledby="h-contact">

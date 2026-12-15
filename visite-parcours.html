@@ -4,7 +4,7 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="favicon.ico" sizes="48x48"><link rel="icon" href="icones/favicon.svg" type="image/svg+xml">
 <style>
-:root{--ink:#111;--mute:#5c5c5c;--line:#dcdcdc;--m:clamp(12px,2.5vw,36px);--bar:40px;--sans:"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif}
+:root{--ink:#111;--mute:#5c5c5c;--line:#dcdcdc;--m:clamp(12px,2.5vw,36px);--bar:48px;--sans:"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden;background:#fff;color:var(--ink);font:400 15px/1.4 var(--sans);letter-spacing:-.005em;-webkit-font-smoothing:antialiased;overscroll-behavior:none}
 canvas#c{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
@@ -14,45 +14,39 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;letter
 ol{list-style:none}
 :focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .mute{color:var(--mute)}.num{font-variant-numeric:tabular-nums lining-nums}
-.top{position:fixed;z-index:6;top:0;left:0;right:0;height:var(--bar);display:flex;justify-content:space-between;align-items:center;padding:0 var(--m);font-size:13px;background:#fff}
-.top .name{font-weight:500}
+.top,.bas{position:fixed;z-index:6;left:0;right:0;background:#fff;font-size:14px;padding:0 var(--m);transition:opacity .7s ease}
+.top{top:0;height:var(--bar);display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}
+.top .name{font-weight:500;white-space:nowrap}
 .top nav{display:flex;gap:clamp(16px,2.4vw,32px)}
-.top nav a,.top nav button{color:var(--mute);padding:6px 0}
-.top nav a:hover,.top nav button:hover,.top nav button[aria-expanded="true"]{color:var(--ink)}
-.salle{position:fixed;z-index:5;left:var(--m);top:calc(var(--bar) + 10px);font-size:13px;color:var(--mute);background:#fff;padding:4px 10px}
-.panel{position:fixed;z-index:5;bottom:var(--m);background:#fff;border:0;padding:10px 12px;font-size:13px;line-height:1.4}
-.top,.panel,.salle{transition:opacity .7s ease}
-body.calm .top,body.calm .panel,body.calm .salle{opacity:0;pointer-events:none}
-.fiche{left:50%;transform:translateX(-50%);padding:0;background:none;display:flex;flex-direction:column;align-items:center;gap:8px;--c:#111;pointer-events:none}
-.fiche>*{pointer-events:auto}
-.fiche .cur{display:flex;align-items:baseline;gap:.3em;background:#fff;padding:6px 12px;font-size:14px;white-space:nowrap}
-.fiche .cur[hidden],.fiche .hint[hidden]{display:none}
-.fiche .cur #fn{color:var(--c);font-variant-numeric:tabular-nums;font-weight:500}
-.fiche .hint{background:#fff;padding:6px 12px;color:var(--mute);white-space:nowrap}
-.remote{display:flex;background:#fff;border:1px solid var(--line)}
-.remote button{display:grid;place-items:center;width:52px;height:44px}
-.remote button+button{border-left:1px solid var(--line)}
-.remote button:hover{background:#f1f1ef}
-.remote svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.remote #ba svg{fill:currentColor;stroke:none}
-#ba .pause,#ba[aria-pressed="true"] .play{display:none}
-#ba[aria-pressed="true"] .pause{display:block}
-#ba[aria-pressed="true"]{background:var(--ink);color:#fff}
-.help{left:var(--m);width:44px;height:44px;padding:0;display:grid;place-items:center;border:1px solid var(--line);font-size:15px;font-weight:500}
-.help:hover,.help[aria-expanded="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
-.aide{left:var(--m);bottom:calc(var(--m) + 52px);width:min(340px,calc(100vw - 2*var(--m)));padding:12px 14px;border:1px solid var(--line)}
+.top nav a,.top nav button,.salles button,#ba{color:var(--mute);height:44px;display:inline-flex;align-items:center;white-space:nowrap}
+.top nav a:hover,.top nav button:hover,.salles button:hover,#ba:hover{color:var(--ink)}
+.top nav button[aria-expanded="true"],.salles button[aria-current],#ba[aria-pressed="true"]{color:var(--ink);text-decoration:underline;text-underline-offset:.3em;text-decoration-thickness:1px}
+.bas{bottom:0;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;column-gap:24px;min-height:56px}
+.salles{display:flex;gap:clamp(14px,1.8vw,28px)}
+.oeuvre{display:flex;align-items:center;--c:#111}
+.oeuvre button{display:grid;place-items:center;width:44px;height:44px;color:var(--mute)}
+.oeuvre button:hover{color:var(--ink)}
+.oeuvre svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.oeuvre p{min-width:136px;text-align:center;white-space:nowrap}
+.oeuvre [hidden]{display:none}
+.oeuvre #fn{color:var(--c);font-variant-numeric:tabular-nums;font-weight:500}
+#ba{justify-self:end}
+.panel{position:fixed;z-index:5;top:var(--bar);right:0;background:#fff;border:solid var(--line);border-width:0 0 1px 1px;padding:16px var(--m) 20px 20px;font-size:14px;line-height:1.4;transition:opacity .7s ease}
+body.calm .top,body.calm .bas,body.calm .panel{opacity:0;pointer-events:none}
+.aide{width:min(400px,100vw)}
 .aide[hidden]{display:none}
-.aide dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px}
+.aide dl{display:grid;grid-template-columns:auto 1fr;gap:8px 20px}
 .aide dt{font-weight:500;white-space:nowrap}.aide dd{color:var(--mute)}
-.plan{right:var(--m);width:min(300px,calc(100vw - 2*var(--m)));display:none;border-top:1px solid var(--ink)}
+.plan{width:min(380px,100vw);display:none;max-height:calc(100% - var(--bar) - 57px);overflow:auto}
 .plan.open{display:block}
 .plan svg{display:block;width:100%;height:auto;touch-action:manipulation;cursor:pointer}
-.plan svg text{font:500 1px var(--sans);fill:#8a8a8a;text-anchor:middle;pointer-events:none}
-.plan .lbtn{display:flex;justify-content:space-between;width:100%;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);text-align:left;color:var(--mute)}
-.plan ol{margin-top:8px;display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-height:min(38vh,300px);overflow:auto}
+.plan svg text{font:500 1.5px var(--sans);fill:#111;text-anchor:middle;pointer-events:none}
+.plan .lbtn{display:flex;justify-content:space-between;align-items:center;width:100%;height:44px;margin-top:8px;border-top:1px solid var(--line);text-align:left;color:var(--mute)}
+.plan .lbtn:hover{color:var(--ink)}
+.plan ol{display:grid;grid-template-columns:repeat(6,1fr)}
 .plan ol[hidden]{display:none}
-.plan li button{display:grid;place-items:center;width:100%;height:26px;color:var(--c,#111);font-variant-numeric:tabular-nums}
-.plan li button:hover{background:#efeeeb}
+.plan li button{display:grid;place-items:center;width:100%;height:40px;color:var(--c,#111);font-variant-numeric:tabular-nums}
+.plan li button:hover{background:#f1f1f1}
 .plan li button[aria-current="true"]{background:var(--c);color:#fff}
 .intro{--r:#c81e00;position:fixed;inset:0;z-index:10;background:#fff;display:grid;place-items:center;padding:var(--m);transition:opacity .9s cubic-bezier(.4,0,.2,1)}
 .intro[hidden]{display:none}.intro.out{opacity:0;pointer-events:none}
@@ -61,34 +55,36 @@ body.calm .top,body.calm .panel,body.calm .salle{opacity:0;pointer-events:none}
 .intro #enter{display:inline-flex;align-items:center;gap:22px;height:64px;padding:0 34px;border:2px solid var(--r);border-radius:32px;color:var(--r);font-size:1.5rem;letter-spacing:-.02em;font-weight:500;transition:background .15s,color .15s}
 .intro #enter:hover:not(:disabled),.intro #enter:focus-visible{background:var(--r);color:#fff}
 .intro #enter:disabled{border-color:var(--line);color:var(--mute);cursor:default}
-.coarse{display:none}
+.coarse{display:none}@media(max-width:700px){.opt2{display:none}}
 @media(hover:none),(pointer:coarse){.fine{display:none}.coarse{display:inline}}
-@media(max-width:820px){
-  .plan.open{bottom:auto;top:calc(var(--bar) + 8px);left:var(--m);right:var(--m);width:auto}
-  .fiche{bottom:calc(12px + env(safe-area-inset-bottom))}
-  .remote button{width:60px;height:48px}
-  .help,.aide{left:auto;right:var(--m)}
-  .help{bottom:calc(12px + env(safe-area-inset-bottom));width:48px;height:48px}
-  .aide{bottom:calc(70px + env(safe-area-inset-bottom))}
-  .top nav a.opt{display:none}
+@media(max-width:1020px){
+  .bas{grid-template-columns:1fr auto;column-gap:12px;padding-top:4px}
+  .oeuvre{margin-left:-12px;justify-self:start}
+  .salles{grid-row:2;grid-column:1/3;justify-content:space-between;border-top:1px solid var(--line)}
+  .plan{max-height:calc(100% - var(--bar) - 100px)}
 }
+@media(max-width:700px){
+  .top nav a.opt{display:none}
+  .panel{left:0;width:auto;border-left:0;padding-left:var(--m)}
+}
+@media(prefers-reduced-motion:reduce){.top,.bas,.panel{transition:none}}
 </style></head><body>
 <header class="top">
   <a class="name" href="index.html">Bruno Guichard</a>
-  <nav aria-label="Navigation"><button id="planbtn" type="button" aria-expanded="false" aria-controls="plan">Plan</button><a class="opt" href="index.html#oeuvres">Œuvres</a><a href="visite.html">Grande halle</a><a href="index.html">Retour au site</a></nav>
+  <nav aria-label="Navigation"><button id="planbtn" type="button" aria-expanded="false" aria-controls="plan">Plan</button><button id="helpbtn" type="button" aria-expanded="false" aria-controls="aide">Aide</button><a class="opt" href="visite.html">Grande halle</a><a href="index.html">Quitter<span class="opt2">&nbsp;la visite</span></a></nav>
 </header>
 <canvas id="c" tabindex="0" role="application" aria-label="Parcours en quatre salles. Clic pour avancer, glisser pour regarder, N et P pour passer d’une œuvre à l’autre, Échap pour quitter une œuvre."></canvas>
-<p class="salle" id="salle"></p>
-<section class="panel fiche" id="fiche" aria-label="Œuvre regardée">
-  <p class="hint" id="hint"><span class="fine">Clic : avancer. Glisser : regarder. Molette : tableau suivant.</span><span class="coarse">Toucher : avancer. Glisser : regarder.</span></p>
-  <p class="cur" id="cur" hidden><span id="ft">Sans titre </span><span id="fn"></span></p>
-  <div class="remote">
+<footer class="bas">
+  <nav class="salles" id="salles" aria-label="Salles"></nav>
+  <section class="oeuvre" id="fiche" aria-label="Œuvre regardée">
     <button id="bp" type="button" aria-label="Œuvre précédente" title="Œuvre précédente"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4M9 5l-5 5 5 5"/></svg></button>
-    <button id="ba" type="button" aria-pressed="false" aria-label="Lecture automatique" title="Lecture automatique : passe seule d’une œuvre à l’autre"><svg class="play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.5v11l9-5.5z"/></svg><svg class="pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 4.5h3v11h-3zM11.5 4.5h3v11h-3z"/></svg></button>
+    <p id="hint"><span class="fine">Cliquer pour avancer, glisser pour regarder</span><span class="coarse">Toucher pour avancer</span></p>
+    <p id="rien" class="mute" hidden>30 œuvres</p>
+    <p id="cur" hidden><span id="ft">Sans titre </span><span id="fn"></span></p>
     <button id="bn" type="button" aria-label="Œuvre suivante" title="Œuvre suivante"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button>
-  </div>
-</section>
-<button class="panel help" id="helpbtn" type="button" aria-expanded="false" aria-controls="aide" aria-label="Aide : comment se déplacer" title="Comment se déplacer">?</button>
+  </section>
+  <button id="ba" type="button" aria-pressed="false" title="Passe seule d’une œuvre à l’autre">Visite guidée</button>
+</footer>
 <section class="panel aide" id="aide" aria-label="Comment se déplacer" hidden>
   <dl>
     <dt class="fine">Clic</dt><dd class="fine">avancer, s’approcher d’un tableau</dd>
@@ -98,7 +94,7 @@ body.calm .top,body.calm .panel,body.calm .salle{opacity:0;pointer-events:none}
     <dt class="fine">Flèches, ZQSD</dt><dd class="fine">marcher (Maj : plus vite)</dd>
     <dt class="fine">Échap</dt><dd class="fine">quitter un tableau</dd>
     <dt>← →</dt><dd>tableau précédent ou suivant</dd>
-    <dt>▶</dt><dd>lecture automatique</dd>
+    <dt>Visite guidée</dt><dd>passe seule d’une œuvre à l’autre</dd>
   </dl>
 </section>
 <aside class="panel plan" id="plan" aria-label="Plan du parcours">
@@ -507,25 +503,26 @@ function nearest(){var best=0,bd=1e9;HANG.forEach(function(h,i){var dd=Math.hypo
 function step(d){focus(focused<0?nearest():focused+d)}
 function walkTo(x,y){var t=snap(x,y);if(!t)return;release();flyTo(route([st.x,st.y],t),null,0)}
 function arrived(){if(auto){clearTimeout(autoT);autoT=setTimeout(function(){if(auto)focus(focused+1,true)},5200)}}
-function setAuto(on){auto=on;clearTimeout(autoT);var b=$('ba');b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'Arrêter la lecture':'Lecture automatique');if(on)focus(focused<0?nearest():focused+1,true)}
+function setAuto(on){auto=on;clearTimeout(autoT);var b=$('ba');b.setAttribute('aria-pressed',on);b.textContent=on?'Arrêter':'Visite guidée';if(on)focus(focused<0?nearest():focused+1,true)}
 function userAct(){if(auto)setAuto(false)}
-var rooms2=['Salle 1 · Blanche','Salle 2 · Brute','Salle 3 · Cerisier','Salle 4 · Charpente'];
+var SALLES=['Blanche','Brute','Cerisier','Charpente'].map(function(n,k){var b=document.createElement('button');b.type='button';b.textContent=(k+1)+' '+n;b.setAttribute('aria-label','Salle '+(k+1)+', '+n);
+  b.onclick=function(){userAct();closePlan();for(var i=0;i<HANG.length;i++)if(roomOf(HANG[i].x,HANG[i].y)===k){focus(i);return}};$('salles').appendChild(b);return b}),salleVue=-1;
 function roomOf(x,y){return x<15.8?(y<10.8?0:3):(y<10.8?1:2)}
 
 // --- interface
 function showFiche(i){
   var f=i>=0,h=f?HANG[i]:null;$('fiche').style.setProperty('--c',f?h.c:'#111');
-  $('cur').hidden=!f;$('fn').textContent=f?h.n:'';
+  $('cur').hidden=!f;if(f)$('hint').hidden=true;$('rien').hidden=f||!$('hint').hidden;$('fn').textContent=f?h.n:'';
   MARKS.forEach(function(m,j){m.setAttribute('stroke',j===i?HANG[j].c:'#111');m.setAttribute('stroke-width',j===i?.42:.22)});
   LISTB.forEach(function(b,j){if(j===i)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});
 }
-function hideHint(){$('hint').hidden=true}
+function hideHint(){$('hint').hidden=true;$('rien').hidden=focused>=0}
 var SVGNS='http://www.w3.org/2000/svg',MAP=$('map'),MARKS=[],LISTB=[],DOT,CONE;
 function el(n,a,p){var e=document.createElementNS(SVGNS,n);for(var k in a)e.setAttribute(k,a[k]);(p||MAP).appendChild(e);return e}
 function my(y){return 22.6-y}   // le nord en haut du plan
 function construirePlan(){
   el('rect',{x:-2.4,y:-.6,width:35.4,height:24.2,fill:'#fff'});
-  rooms.forEach(function(r,k){el('rect',{x:r[1],y:my(r[2]+9),width:14,height:9,fill:'#efeeeb',stroke:'#111','stroke-width':.25});var t=el('text',{x:r[1]+7,y:my(r[2]+4.2)});t.textContent=String(k+1)});
+  rooms.forEach(function(r,k){el('rect',{x:r[1],y:my(r[2]+9),width:14,height:9,fill:'#efeeeb',stroke:'#111','stroke-width':.25});var t=el('text',{x:r[1]+1.6,y:my(r[2]+6.4)});t.textContent=String(k+1)});
   walk.slice(4).forEach(function(w){el('rect',{x:w[0]-.3,y:my(w[3]+.3),width:w[2]-w[0]+.6,height:w[3]-w[1]+.6,fill:'#efeeeb'})});
   rect.forEach(function(r){el('rect',{x:r[0],y:my(r[3]),width:r[2]-r[0],height:r[3]-r[1],fill:'#111'})});
   circ.forEach(function(c){el('circle',{cx:c[0],cy:my(c[1]),r:.22,fill:'#111'})});
@@ -543,14 +540,14 @@ function construirePlan(){
 }
 function hud(){
   if(DOT){DOT.setAttribute('cx',st.x.toFixed(2));DOT.setAttribute('cy',my(st.y).toFixed(2));CONE.setAttribute('transform','translate('+st.x.toFixed(2)+' '+my(st.y).toFixed(2)+') rotate('+(-st.yaw*180/Math.PI).toFixed(1)+')')}
-  var n=started?rooms2[roomOf(st.x,st.y)]:'';if($('salle').textContent!==n)$('salle').textContent=n;
+  var n=roomOf(st.x,st.y);if(n!==salleVue){salleVue=n;SALLES.forEach(function(b,k){if(k===n)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')})}
 }
-$('planbtn').onclick=function(){var o=$('plan').classList.toggle('open');this.setAttribute('aria-expanded',o)};
+$('planbtn').onclick=function(){setAide(false);var o=$('plan').classList.toggle('open');this.setAttribute('aria-expanded',o)};
 function closePlan(){if($('plan').classList.contains('open')){$('plan').classList.remove('open');$('planbtn').setAttribute('aria-expanded','false')}}
 $('lbtn').onclick=function(){var l=$('list'),o=l.hidden;l.hidden=!o;this.setAttribute('aria-expanded',o)};
 $('ba').onclick=function(){setAuto(!auto)};
 $('bp').onclick=function(){userAct();step(-1)};$('bn').onclick=function(){userAct();step(1)};
-function setAide(o){$('aide').hidden=!o;$('helpbtn').setAttribute('aria-expanded',o);if(o)hideHint()}
+function setAide(o){$('aide').hidden=!o;$('helpbtn').setAttribute('aria-expanded',o);if(o){hideHint();closePlan()}}
 $('helpbtn').onclick=function(e){e.stopPropagation();setAide($('aide').hidden)};
 addEventListener('pointerdown',function(e){if(!$('aide').hidden&&!$('aide').contains(e.target)&&e.target!==$('helpbtn'))setAide(false)});
 var uiAt=performance.now();function wakeUI(){uiAt=performance.now();document.body.classList.remove('calm')}
@@ -580,6 +577,7 @@ var keys={};
 addEventListener('keydown',function(e){
   if(!started||e.metaKey||e.ctrlKey||e.altKey)return;var k=e.key.toLowerCase();
   if(k==='escape'){if(!$('aide').hidden){setAide(false);return}userAct();release();return}
+  if(k===' '&&/^(BUTTON|A)$/.test(e.target.tagName))return;
   if(k==='n'||k==='pagedown'||k===' '){e.preventDefault();userAct();step(1);return}
   if(k==='p'||k==='pageup'){e.preventDefault();userAct();step(-1);return}
   if(k==='l'){setAuto(!auto);return}
