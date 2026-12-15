@@ -9,8 +9,6 @@
 html,body{height:100%;overflow:hidden;background:#fff;color:var(--ink);font:400 15px/1.4 var(--sans);letter-spacing:-.005em;-webkit-font-smoothing:antialiased;overscroll-behavior:none}
 canvas#c{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
 canvas#c.drag{cursor:grabbing}
-canvas#f{position:fixed;inset:0;z-index:1;width:100%;height:100%;pointer-events:none;opacity:0}
-canvas#f.part{transition:opacity .45s ease}
 a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;letter-spacing:inherit;padding:0}
 ol{list-style:none}
@@ -77,7 +75,6 @@ body.calm .top,body.calm .bas,body.calm .panel{opacity:0;pointer-events:none}
   <nav aria-label="Navigation"><button id="cfbtn" type="button" aria-pressed="false" title="Sans effet de marche, pour éviter le mal au cœur">Confort</button><button id="planbtn" type="button" aria-expanded="false" aria-controls="plan">Plan</button><button id="helpbtn" type="button" aria-expanded="false" aria-controls="aide">Aide</button><a class="opt" href="visite.html">Grande halle</a><a href="index.html">Quitter<span class="opt2">&nbsp;la visite</span></a></nav>
 </header>
 <canvas id="c" tabindex="0" role="application" aria-label="Parcours en quatre salles. Clic pour avancer, glisser pour regarder, N et P pour passer d’une œuvre à l’autre, Échap pour quitter une œuvre."></canvas>
-<canvas id="f" aria-hidden="true"></canvas>
 <footer class="bas">
   <nav class="salles" id="salles" aria-label="Salles"></nav>
   <section class="oeuvre" id="fiche" aria-label="Œuvre regardée">
@@ -195,7 +192,7 @@ function motif(mat,t){
 
 // --- matiere des murs : relief raccordable deja ombre par une lumiere venue d'en haut (parcours/murs, fait par v3/salles/matieres_murs.py)
 // [fichier, largeur de la tuile en m, force de pres, force a grande echelle]
-var MURS={mur_blanc:['peinture',.62,.045,.022],'mur_blanc.001':['peinture',.62,.050,.028],'platre.002':['platre',1.3,.026,.016],chaux_patinee:['chaux',1.5,.095,.05],panneau_blanc:['peinture',.5,.010,.004]}, MTEX={};
+var MURS={mur_blanc:['peinture',.62,.045,.022],'mur_blanc.001':['peinture',.62,.050,.028],'platre.002':['platre',1.3,.026,.016],chaux_patinee:['chaux',1.5,.095,.05],panneau_blanc:['peinture',.5,.010,.004],'socle.001':['peinture',.6,.03,.015],'socle.002':['peinture',.6,.03,.015]}, MTEX={};
 function relief(mat,d){
   var t=MTEX[d[0]]; if(!t){t=MTEX[d[0]]=new T.TextureLoader().load('parcours/murs/'+d[0]+'.webp');t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=R.capabilities.getMaxAnisotropy()}
   patch(mat,'relief',function(sh){
@@ -212,17 +209,21 @@ function relief(mat,d){
 }
 
 // --- salle 2 : vraies matieres (parcours/brute, v3/brute) projetees en metres. [image, largeur en m, hauteur en m, axe du fil 0=x 1=y 2=z ou -1]
-var BRUTE={bois_vieux_x:['poutre',.62,1.9,0],bois_vieux_y:['poutre',.62,1.9,1],bois_vieux_z:['poutre',.62,1.9,2],planches:['planche',1.1,2.2,0],chaux_patinee:['chaux',2.6,2.6,-1],brique_enduite:['colonne',1.1,1.1,-1],microciment_clair:['sol',3.1,3.1,-1],'terre_cuite.001':['colonne',1.1,1.1,-1]}, BTEX={};
+// 5e valeur : decalage du motif par piece (une planche differente a chaque fois) ; 6e : cote des dalles en m, avec joints
+var BRUTE={bois_vieux_x:['poutre',.62,1.9,0],bois_vieux_y:['poutre',.62,1.9,1,'( vWp.z < 3.955 ? floor( ( vWp.x - 19.1 ) / 2.8 ) : 7.0 + floor( ( vWp.x - 19.6 ) / .5 ) )'],bois_vieux_z:['poutre',.62,1.9,2],planches:['planche',1.1,2.2,0],chaux_patinee:['chaux',2.6,2.6,-1],brique_enduite:['colonne',1.1,1.1,-1],microciment_clair:['sol',3.1,3.1,-1],'terre_cuite.001':['colonne',1.1,1.1,-1],
+  pin_ancien:['charpente',.6,1.9,1,'floor( vWp.x / 2.1 ) + 3.0 * floor( vWp.z / .31 )'],pin_ancien_x:['charpente',.6,1.9,0,'floor( vWp.y / 1.1 )'],pin_ancien_z:['charpente',.6,1.9,2,'floor( vWp.x / 2.1 )'],voliges:['volige',1.15,2.3,0],'beton_ciré':['beton4',3,3,-1],
+  'cerisier.002':['cerisier',1.17,3.1,2,'floor( ( vWp.x - 17.6 ) / 1.16667 )'],cerisier_x:['cerisier',1.17,3.1,0],'microciment.002':['terrazzo',2.2,2.2,-1],dalles:['pierre1',2.6,2.6,-1,null,1.25]}, BTEX={};
 function photo(mat,d){
   var t=BTEX[d[0]];if(!t){t=BTEX[d[0]]=new T.TextureLoader().load('parcours/brute/'+d[0]+'.webp');t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=PETIT?4:R.capabilities.getMaxAnisotropy()}
-  mat.color.set(0xffffff);patch(mat,'photo'+d[3],function(sh){
+  mat.color.set(0xffffff);patch(mat,'photo'+d.slice(3).join(),function(sh){
     sh.uniforms.uPh={value:t};sh.uniforms.uPt={value:new T.Vector2(1/d[1],1/d[2])};
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWp=vec3(transformed.x,-transformed.z,transformed.y);');
-    var uv=d[3]<0?['vWp.yz','vWp.xz','vWp.xy']:[0,1,2].map(function(k){var a=[0,1,2].filter(function(i){return i!==k}),f=d[3]===k?a[1]:d[3],g=a.filter(function(i){return i!==f})[0],c='xyz';return 'vec2(vWp.'+c[g]+'+ph,vWp.'+c[f]+'+ph*3.7)'});
+    var uv=d[3]<0?['vWp.yz','vWp.xz',d[5]?'( vWp.xy + ph )':'vWp.xy']:[0,1,2].map(function(k){var a=[0,1,2].filter(function(i){return i!==k}),f=d[3]===k?a[1]:d[3],g=a.filter(function(i){return i!==f})[0],c='xyz';return 'vec2(vWp.'+c[g]+'+ph,vWp.'+c[f]+'+ph*3.7)'});
     sh.fragmentShader='varying vec3 vWp;uniform sampler2D uPh;uniform vec2 uPt;\n'+sh.fragmentShader.replace('#include <map_fragment>',['#include <map_fragment>',
       ' vec3 pn = abs( normalize( cross( dFdx( vWp ), dFdy( vWp ) ) ) ); pn = pow( pn, vec3( 6.0 ) ); pn /= pn.x + pn.y + pn.z;',
-      d[3]===1?' float ph = .37 * ( vWp.z < 3.955 ? floor( ( vWp.x - 19.1 ) / 2.8 ) : 7.0 + floor( ( vWp.x - 19.6 ) / .5 ) );':' const float ph = 0.0;',   // une planche de bois differente par poutre et par solive
-      ' diffuseColor.rgb *= texture2D( uPh, '+uv[0]+' * uPt ).rgb * pn.x + texture2D( uPh, '+uv[1]+' * uPt ).rgb * pn.y + texture2D( uPh, '+uv[2]+' * uPt ).rgb * pn.z;'].join('\n'))})}
+      d[5]?' vec2 sl = vWp.xy / '+d[5].toFixed(3)+', ce = floor( sl ), be = .5 - abs( fract( sl ) - .5 ); vec2 ph = fract( sin( vec2( dot( ce, vec2( 12.99, 78.23 ) ), dot( ce, vec2( 39.35, 11.14 ) ) ) ) * 4375.85 ) * 7.0;':' float ph = '+(d[4]?'.373 * ( '+d[4]+' )':'0.0')+';',
+      ' diffuseColor.rgb *= texture2D( uPh, '+uv[0]+' * uPt ).rgb * pn.x + texture2D( uPh, '+uv[1]+' * uPt ).rgb * pn.y + texture2D( uPh, '+uv[2]+' * uPt ).rgb * pn.z;',
+      d[5]?' float jo = min( be.x, be.y ) * '+d[5].toFixed(3)+', ja = max( fwidth( vWp.x ), fwidth( vWp.y ) ) * .7 + 1e-4; diffuseColor.rgb *= mix( mix( 1.0, .62, clamp( .004 / ja, 0.0, 1.0 ) ), .965 + .07 * fract( ph.x * 3.1 ), smoothstep( .002 - ja * .5, .002 + ja, jo ) );':''].join('\n'))})}
 
 // --- dehors : photo panoramique projetee sur un vrai sol, terrasse et graminees au premier plan, lumiere accordee a la salle ou l'on se trouve
 // par salle : surexposition (vu de l'interieur le dehors eblouit un peu), teinte, saturation
@@ -421,7 +422,7 @@ function capterEnv(){
 var MOBMAT=null, BLOB=(function(){var c=cvs(128,128),g=c.getContext('2d'),gr=g.createRadialGradient(64,64,4,64,64,64);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.55,'rgba(255,255,255,.55)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);return new T.CanvasTexture(c)})();
 function matsMobilier(env){
   function M(o){var m=new T.MeshStandardMaterial(Object.assign({roughness:.8,metalness:0,vertexColors:true},o));m.envMap=env;return m}
-  var chene=M({map:bois('#9c8a74','#6d5b47',11),roughness:.6});
+  var chene=M({roughness:.6});photo(chene,['charpente',.6,1.9,0]);
   return{cuir:M({color:0x8e6040,roughness:.62}),cognac:M({color:0x8e6040,roughness:.62}),acier:M({color:0x242326,roughness:.32,metalness:.8}),chene:chene,
     travertin:M({color:0xd8cdbb,roughness:.85}),fil:M({color:0x9c7147,roughness:.72}),beton:M({color:0xe2ded8,roughness:.95}),terre:M({color:0x4a423a,roughness:1}),
     ecorce:M({color:0x857c70,roughness:.95}),feuille:M({color:0x7f8b66,roughness:.58,side:T.DoubleSide}),feuille_revers:M({color:0xaeb3a0,roughness:.75,side:T.DoubleSide})};
@@ -451,19 +452,21 @@ var CHAUFFE=false;
 // --- bibliotheque de la salle 1 (v3/biblio) : meuble et objets modelises et cuits dans la lumiere de la salle. Si elle manque, l'ancien meuble vide reste.
 var BIB=null, BIBP=Promise.all([charge('parcours/biblio/biblio.json'),fetch('parcours/biblio/biblio.bin').then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()})].concat(['objets','lumiere','chene'].map(function(n){
   return new Promise(function(ok,non){var t=TL.load('parcours/biblio/'+n+(PETIT&&n!=='chene'?'-petit':'')+'.webp',function(){ok(t)},undefined,non);t.colorSpace=T.SRGBColorSpace;t.anisotropy=ANI;t.channel=n==='chene'?0:1})}))).then(function(a){BIB=a},function(){});
-function poserBiblio(){
-  var J=BIB[0],B=BIB[1],OT=BIB[2],LT=BIB[3],CT=BIB[4];CT.wrapS=CT.wrapT=T.MirroredRepeatWrapping;CT.repeat.set(2,1);
+// objets du meuble bas de la salle 3 (meme chaine, lieu=3)
+var BIB3=null, BIB3P=Promise.all([charge('parcours/biblio/biblio3.json'),fetch('parcours/biblio/biblio3.bin').then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}),new Promise(function(ok,non){var t=TL.load('parcours/biblio/objets3'+(PETIT?'-petit':'')+'.webp',function(){ok(t)},undefined,non);t.colorSpace=T.SRGBColorSpace;t.anisotropy=ANI;t.channel=1})]).then(function(a){BIB3=a},function(){});
+function poserBiblio(BI,salle){
+  var J=BI[0],B=BI[1],OT=BI[2],LT=BI[3],CT=BI[4];if(CT)CT.wrapS=CT.wrapT=T.MirroredRepeatWrapping;if(CT)CT.repeat.set(2,1);
   J.groupes.forEach(function(e){
     var g=new T.BufferGeometry(),m;g.setAttribute('position',new T.BufferAttribute(new Float32Array(B,e.p,e.n*3),3));
     g.setAttribute('normal',new T.InterleavedBufferAttribute(new T.InterleavedBuffer(new Int8Array(B,e.no,e.n*4),4),3,0,true));
     g.setAttribute('uv1',new T.BufferAttribute(new Uint16Array(B,e.uv,e.n*2),2,true));g.setIndex(new T.BufferAttribute(new Uint32Array(B,e.i,e.t*3),1));
     if(e.g===3){g.setAttribute('uv',new T.BufferAttribute(new Float32Array(B,e.uv0,e.n*2),2));var c=new Uint8Array(B,e.c,e.n*4),f=new Float32Array(e.n*3);for(var i=0;i<e.n;i++)for(var k=0;k<3;k++)f[i*3+k]=c[i*4+k]/200;g.setAttribute('color',new T.BufferAttribute(f,3));
-      m=new T.MeshStandardMaterial({map:CT,vertexColors:true,lightMap:LT,lightMapIntensity:J.gainMeuble*Math.PI,roughness:.5,side:T.DoubleSide});m.userData.reflet=.12;sansIrradianceIBL(m,1);PARSALLE[1].push(m)}
-    else if(e.g){m=new T.MeshStandardMaterial({color:0,emissive:0xffffff,emissiveMap:OT,emissiveIntensity:J.gainObjets,roughness:e.g===1?.2:.42,side:T.DoubleSide});m.userData.reflet=e.g===1?.55:.22;PARSALLE[1].push(m)}   // email, cuir, laiton : reflets de la salle en plus
+      m=new T.MeshStandardMaterial({map:CT,vertexColors:true,lightMap:LT,lightMapIntensity:J.gainMeuble*Math.PI,roughness:.5,side:T.DoubleSide});m.userData.reflet=.12;sansIrradianceIBL(m,salle);PARSALLE[salle].push(m)}
+    else if(e.g){m=new T.MeshStandardMaterial({color:0,emissive:0xffffff,emissiveMap:OT,emissiveIntensity:J.gainObjets,roughness:e.g===1?.2:.42,side:T.DoubleSide});m.userData.reflet=e.g===1?.55:.22;PARSALLE[salle].push(m)}   // email, cuir, laiton : reflets de la salle en plus
     else m=new T.MeshBasicMaterial({map:OT,color:new T.Color(J.gainObjets,J.gainObjets,J.gainObjets),side:T.DoubleSide});
-    m.dithering=true;var o=new T.Mesh(g,m);S.add(o);SCENE.push(o);MASQ4.push(o)})}
+    m.dithering=true;var o=new T.Mesh(g,m);S.add(o);SCENE.push(o);if(salle<3)MASQ4.push(o)})}
 function rugosite(n){n=n.toLowerCase();if(/dalles|microciment|sol|seuil/.test(n))return .42;if(/acier|bronze|rail|noir/.test(n))return .38;if(/cerisier|chene|pin|bois|planche|volige|poutre|solive|banc/.test(n))return .55;if(/verre/.test(n))return .05;return .9}
-charge('parcours/textures.json').then(function(x){TEX=x},function(){}).then(function(){return charge('parcours/parcours_lm.json')}).catch(function(){return charge('parcours/parcours_lumiere.json')}).catch(function(){return charge('parcours/parcours.json')}).then(function(d){return BIBP.then(function(){return d})}).then(function(d){
+charge('parcours/textures.json').then(function(x){TEX=x},function(){}).then(function(){return charge('parcours/parcours_lm.json')}).catch(function(){return charge('parcours/parcours_lumiere.json')}).catch(function(){return charge('parcours/parcours.json')}).then(function(d){return Promise.all([BIBP,BIB3P]).then(function(){return d})}).then(function(d){
   LMWAIT.push(new Promise(function(res){TL.load('parcours/dehors'+(matchMedia('(hover:none),(pointer:coarse)').matches||R.capabilities.maxTextureSize<8192?'-mobile':'')+'.webp',function(t){dehors(t);res()},undefined,res)}));   // sans ce fichier, l'ancien ciel reste
   var LMT=d.lm?d.lm.cartes.map(function(u){var t;LMWAIT.push(new Promise(function(res){t=TL.load('parcours/'+(PETIT?u.replace('.webp','-2k.webp'):u),res,undefined,res)}));t.colorSpace=T.SRGBColorSpace;t.channel=1;t.anisotropy=ANI;return t}):null;   // cartes de lumiere par salle (cuites dans Blender, debruitees)
   if(d.lm){S.remove(hemi);S.remove(sun)}
@@ -482,7 +485,7 @@ charge('parcours/textures.json').then(function(x){TEX=x},function(){}).then(func
     else if(g.u&&LMT&&g.lm>0){
       geo.setAttribute('uv1',new T.Float32BufferAttribute(g.u,2));
       mat=new T.MeshStandardMaterial({color:col,lightMap:LMT[g.lm-1],lightMapIntensity:(d.lm.gains?d.lm.gains[g.lm-1]:d.lm.gain)*Math.PI,roughness:rugosite(g.nom),metalness:/acier|bronze|fonte_noire/.test(g.nom)?.6:0,side:T.DoubleSide});
-      sansIrradianceIBL(mat,g.lm); if(g.lm===2&&BRUTE[g.nom]){photo(mat,BRUTE[g.nom]);if(BRUTE[g.nom][0]==='chaux')relief(mat,['chaux',1.5,.05,.03]);if(BRUTE[g.nom][0]==='colonne')relief(mat,['chaux',.9,.05,.03])}else{if(TEX[g.nom]) motif(mat,TEX[g.nom]); if(MURS[g.nom]) relief(mat,MURS[g.nom])} mat.dithering=true; PARSALLE[g.lm].push(mat);
+      sansIrradianceIBL(mat,g.lm); if(BRUTE[g.nom]){photo(mat,BRUTE[g.nom]);if(BRUTE[g.nom][0]==='chaux')relief(mat,['chaux',1.5,.05,.03]);if(BRUTE[g.nom][0]==='colonne')relief(mat,['chaux',.9,.05,.03])}else{if(TEX[g.nom]) motif(mat,TEX[g.nom]); if(MURS[g.nom]) relief(mat,MURS[g.nom])} if(g.nom==='bronze')mat.color.setRGB(.062,.05,.038,T.LinearSRGBColorSpace); mat.dithering=true; PARSALLE[g.lm].push(mat);
     }
     else if(g.l){
       var b=atob(g.l), a=new Float32Array(b.length), WARM=[1.0,0.972,0.925]; for(var i=0;i<b.length;i++) a[i]=lut[b.charCodeAt(i)]*WARM[i%3];   // lumiere un peu chaude, comme la halle
@@ -493,7 +496,7 @@ charge('parcours/textures.json').then(function(x){TEX=x},function(){}).then(func
     if(/^seuil/.test(g.nom)){mat.polygonOffset=true;mat.polygonOffsetFactor=1;mat.polygonOffsetUnits=4}   // seuils sous le sol des salles (meme plan)
     var me=new T.Mesh(geo,mat); S.add(me); if(!g.verre) SCENE.push(me); if(g.lm===1||g.lm===2||(!g.lm&&roomOf(g.p[0],-g.p[2])<2)) MASQ4.push(me);
   });
-  if(BIB)poserBiblio();
+  if(BIB)poserBiblio(BIB,1);if(BIB3)poserBiblio(BIB3,3);
   return charge('parcours/slots.json').then(placer).then(function(){return Promise.all(LMWAIT)}).then(function(){capterEnv();return chargerMobilier()}).then(chauffer);
 }).then(function(){var b=$('enter');b.disabled=false;b.textContent='Entrer';},function(){$('enter').textContent='Parcours indisponible'});
 
@@ -505,14 +508,18 @@ function s5(x){x=Math.min(1,Math.max(0,x));return x*x*x*(x*(x*6-15)+10)}
 // --- mode Confort (mal des transports) : la camera n'est jamais vue en train de se deplacer. Chaque trajet devient un fondu
 //     entre deux images fixes, les fleches tournent par crans de 30 degres, le decor suit le doigt a l'identique, les bandeaux restent
 //     affiches (repere fixe) et les tableaux ne bougent pas au survol. Meme reglage memorise que la grande halle (cle « confort »).
-var CONFORT=matchMedia('(prefers-reduced-motion:reduce)').matches,SAUT=false,FV=$('f'),fondAt=-1e9;
+var CONFORT=matchMedia('(prefers-reduced-motion:reduce)').matches,SAUT=false,fondAt=-1e9,fondK=0,fondT=0,FT=null,FS=new T.Scene(),FC=new T.Camera();
+// fondu : l'image en cours est copiee dans une texture de la carte graphique (aucun retour par le processeur), puis s'efface par-dessus la nouvelle
+var FQ=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:{t:{value:null},o:{value:1}},transparent:true,depthTest:false,depthWrite:false,toneMapped:false,
+  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D t;uniform float o;varying vec2 v;void main(){gl_FragColor=vec4(texture2D(t,v).rgb,o);}'}));FQ.frustumCulled=false;FS.add(FQ);
 try{var cf0=localStorage.getItem('confort');if(cf0)CONFORT=cf0==='1'}catch(_){}
 function fondu(x,y,yaw,pitch){
-  R.render(S,C);var w=CV.width,h=CV.height,k=Math.min(1,2560/Math.max(w,h));FV.width=Math.round(w*k);FV.height=Math.round(h*k);FV.getContext('2d').drawImage(CV,0,0,FV.width,FV.height);
-  FV.classList.remove('part');FV.style.opacity=1;fondAt=performance.now();
+  var b=R.getDrawingBufferSize(new T.Vector2());R.render(S,C);if(fondK>0)voile();
+  if(!FT||FT.image.width!==b.x||FT.image.height!==b.y){if(FT)FT.dispose();FT=new T.FramebufferTexture(b.x,b.y);FT.minFilter=FT.magFilter=T.LinearFilter;FQ.material.uniforms.t.value=FT}
+  R.copyFramebufferToTexture(new T.Vector2(),FT);fondK=1;fondT=0;fondAt=performance.now();
   fly=null;st.x=x;st.y=y;if(yaw!=null)st.yaw=yaw;st.pitch=pitch||0;SAUT=true;
-  requestAnimationFrame(function(){requestAnimationFrame(function(){FV.classList.add('part');FV.style.opacity=0})});
 }
+function voile(){FQ.material.uniforms.o.value=fondK*fondK*(3-2*fondK);R.autoClear=false;R.render(FS,FC);R.autoClear=true}
 function pas(k){   // clavier en mode Confort : un cran par appui
   if(performance.now()-fondAt<260)return;
   if(k==='arrowleft'||k==='arrowright'){fondu(st.x,st.y,st.yaw+(k==='arrowleft'?1:-1)*Math.PI/6,st.pitch);return}
@@ -682,7 +689,7 @@ CV.addEventListener('pointerleave',function(){hoverQ=null;lastPtr=null;HOV.want=
 var VU=[], vuAt=0;
 function change(t){
   var n=[st.x,st.y,C.rotation.x,C.rotation.y,C.fov,C.aspect,innerWidth,innerHeight,REV,HQ?1:0,MQ,R.toneMappingExposure,DEH.uLe.value,DEH.uSa.value,DEH.uTe.value.x,DEH.uTe.value.y,DEH.uTe.value.z,
-    DEHORS?DEHORS.fond.position.x:0,DEHORS?DEHORS.fond.position.z:0,HOV.i,HOV.k,MARK.vis,MARK.vis>0?MARK.m.position.x:0,MARK.vis>0?MARK.m.position.z:0],o=t-vuAt>2000;
+    DEHORS?DEHORS.fond.position.x:0,DEHORS?DEHORS.fond.position.z:0,HOV.i,HOV.k,fondK,MARK.vis,MARK.vis>0?MARK.m.position.x:0,MARK.vis>0?MARK.m.position.z:0],o=t-vuAt>2000;
   for(var k=0;k<n.length&&!o;k++)if(VU[k]===undefined||Math.abs(n[k]-VU[k])>4e-4)o=true;
   if(o){VU=n;vuAt=t}return o;
 }
@@ -717,7 +724,8 @@ function loop(t){
   }
   C.position.set(st.x,EYE,-st.y);
   C.rotation.order='YXZ'; C.rotation.y=st.yaw-Math.PI/2; C.rotation.x=st.pitch;
-  var bouge=!!fly||!!(down&&drag)||keys['arrowup']||keys['arrowdown']||keys['arrowleft']||keys['arrowright']||keys['z']||keys['q']||keys['s']||keys['d']||keys['w']||keys['a'];
+  if(fondK>0){if(!fondT)fondT=t;fondK=Math.max(0,1-(t-fondT)/450)}
+  var bouge=!!fly||fondK>0||!!(down&&drag)||keys['arrowup']||keys['arrowdown']||keys['arrowleft']||keys['arrowright']||keys['z']||keys['q']||keys['s']||keys['d']||keys['w']||keys['a'];
   if(bouge)stillAt=t;var hqOn=t-stillAt>250; if(hqOn!==HQ){HQ=hqOn;R.setPixelRatio(HQ?Math.min(PR*2,Math.sqrt(8.3e6/Math.max(1,innerWidth*innerHeight)),4):PR*MQ)}
   if(!bouge||HQ){MES.n=MES.s=0;MES.av=0}
   if(!bouge&&t-stillAt>120&&PRETS.length)poserPrets();
@@ -727,7 +735,7 @@ function loop(t){
   var m4=!!DEHORS&&roomOf(st.x,st.y)===3&&st.x<13.8;if(m4!==loop.m4){loop.m4=m4;MASQ4.forEach(function(o){o.visible=!m4});HANG.forEach(function(h){if(h.room<3)h.g.visible=!m4})}   // exposition par salle
   hoverTest();hovStep(dt);markStep(dt);
   hud();
-  if(placeLibre(t)&&change(t)){R.render(S,C);deposer(t);if(bouge&&!HQ)ajuster(t-rendu);rendu=t} requestAnimationFrame(loop);
+  if(placeLibre(t)&&change(t)){R.render(S,C);if(fondK>0)voile();deposer(t);if(bouge&&!HQ)ajuster(t-rendu);rendu=t} requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 window.__parcours={dehors:function(t,rot){DEHORS_ROT=rot||0;dehors(t);capterEnv();poserMobilier(true)},dehv:DEHV,st:st,libre:libre,cam:C,renderer:R,scene:S,route:route,focus:focus,viewOf:viewOf,hang:HANG,
