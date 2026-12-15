@@ -473,16 +473,6 @@ var st={x:-1.2,y:4.5,yaw:0,pitch:0}, fly=null, focused=-1, auto=false, autoT=nul
 function angDiff(a,b){var d=(b-a)%(2*Math.PI);if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;return d}
 function sstep(a,b,x){x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}
 function s5(x){x=Math.min(1,Math.max(0,x));return x*x*x*(x*(x*6-15)+10)}
-// coins arrondis (Chaikin), un coin n'est adouci que si le nouveau trace reste dans les zones libres
-function adoucir(path){
-  for(var it=0;it<3;it++){if(path.length<3)break;var out=[path[0]];
-    for(var k=1;k<path.length-1;k++){var a=path[k-1],b=path[k],c=path[k+1],ok=false;
-      for(var w=.25;w>.05&&!ok;w*=.55){var q=[b[0]+(a[0]-b[0])*w,b[1]+(a[1]-b[1])*w],r=[b[0]+(c[0]-b[0])*w,b[1]+(c[1]-b[1])*w];
-        if(libre(q[0],q[1])&&libre(r[0],r[1])&&vue(q,r)&&vue(out[out.length-1],q)){out.push(q,r);ok=true}}
-      if(!ok)out.push(b)}
-    out.push(path[path.length-1]);path=out}
-  return path;
-}
 // --- mode Confort (mal des transports) : la camera n'est jamais vue en train de se deplacer. Chaque trajet devient un fondu
 //     entre deux images fixes, les fleches tournent par crans de 30 degres, le decor suit le doigt a l'identique, les bandeaux restent
 //     affiches (repere fixe) et les tableaux ne bougent pas au survol. Meme reglage memorise que la grande halle (cle « confort »).
@@ -491,7 +481,7 @@ try{var cf0=localStorage.getItem('confort');if(cf0)CONFORT=cf0==='1'}catch(_){}
 function fondu(x,y,yaw,pitch){
   R.render(S,C);var w=CV.width,h=CV.height,k=Math.min(1,2560/Math.max(w,h));FV.width=Math.round(w*k);FV.height=Math.round(h*k);FV.getContext('2d').drawImage(CV,0,0,FV.width,FV.height);
   FV.classList.remove('part');FV.style.opacity=1;fondAt=performance.now();
-  fly=null;curV=0;st.x=x;st.y=y;if(yaw!=null)st.yaw=yaw;st.pitch=pitch||0;SAUT=true;
+  fly=null;st.x=x;st.y=y;if(yaw!=null)st.yaw=yaw;st.pitch=pitch||0;SAUT=true;
   requestAnimationFrame(function(){requestAnimationFrame(function(){FV.classList.add('part');FV.style.opacity=0})});
 }
 function pas(k){   // clavier en mode Confort : un cran par appui
@@ -503,34 +493,25 @@ function pas(k){   // clavier en mode Confort : un cran par appui
 }
 function setConfort(on,garder){CONFORT=on;$('cfbtn').setAttribute('aria-pressed',on);keys={};if(on)document.body.classList.remove('calm');
   if(garder)try{localStorage.setItem('confort',on?'1':'0')}catch(_){}
-  if(on&&fly){var e=fly.p[fly.p.length-1];fondu(e[0],e[1],fly.yaw1,fly.pitch1);arrived()}}
-var curV=0;   // vitesse en cours (m/s) : un nouveau clic repart a cette vitesse, sans a-coup
-function flyTo(path,yaw1,pitch1){
-  if(!path)return false;if(CONFORT){var fin=path[path.length-1];fondu(fin[0],fin[1],yaw1,pitch1);arrived();return true}
-  path=adoucir(path);var cum=[0];for(var k=1;k<path.length;k++)cum.push(cum[k-1]+Math.hypot(path[k][0]-path[k-1][0],path[k][1]-path[k-1][1]));
-  var L=cum[cum.length-1];
-  // marche : acceleration douce, vitesse de croisiere selon la distance, freinage calcule pour s'arreter pile ; la vitesse en cours est gardee
-  var vmax=Math.min(2.6,1.2+L/20),vc=[];   // vitesse de passage a chaque coin : plus le virage est serre, plus on ralentit
-  for(k=1;k<path.length-1;k++){var ax=path[k][0]-path[k-1][0],ay=path[k][1]-path[k-1][1],bx=path[k+1][0]-path[k][0],by=path[k+1][1]-path[k][1],th=Math.abs(Math.atan2(ax*by-ay*bx,ax*bx+ay*by));
-    vc.push([cum[k],Math.max(.3,vmax*Math.max(0,1-th/1.0))])}
-  fly={p:path,cum:cum,L:L,s:0,v:fly?curV:0,vmax:vmax,vc:vc,a:1.5,yaw0:st.yaw,yaw1:yaw1,pitch0:st.pitch,pitch1:pitch1==null?0:pitch1,
-    cote:yaw1!=null&&L<7&&Math.abs(angDiff(st.yaw,yaw1))<2&&L<1.45*Math.hypot(path[path.length-1][0]-path[0][0],path[path.length-1][1]-path[0][1])};return true;
-}
-function pathAt(f,s){var k=1;while(k<f.cum.length-1&&f.cum[k]<s)k++;var a=f.p[k-1],b=f.p[k],l=f.cum[k]-f.cum[k-1],t=l>1e-6?(s-f.cum[k-1])/l:1;t=Math.max(0,Math.min(1,t));return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
+  if(on&&fly){fondu(fly.x1,fly.y1,fly.yaw1,fly.pitch1);arrived()}}
+// --- travellings. Regle : la camera ne tourne jamais d'elle-meme. Tourner en avancant est ce qui donne mal au coeur.
+//     glisser : ligne droite, regard fixe, depart et arret progressifs. Sinon : fondu, puis courte avancee droite qui ralentit (approcher).
+function rouler(x1,y1,yaw1,pitch1,vit,ramp,lance){   // lance : on part deja en mouvement (le depart est cache par le fondu)
+  var L=Math.hypot(x1-st.x,y1-st.y);if(L<.02&&Math.abs(angDiff(st.yaw,yaw1))<.002){st.x=x1;st.y=y1;st.yaw=yaw1;st.pitch=pitch1;fly=null;arrived();return true}
+  var T=lance?2*L/vit:L>vit*ramp?L/vit+ramp:2*Math.sqrt(L*ramp/vit);
+  fly={x0:st.x,y0:st.y,x1:x1,y1:y1,yaw0:st.yaw,yaw1:yaw1,pitch0:st.pitch,pitch1:pitch1,L:L,T:Math.max(T,.6),r:Math.min(ramp,T/2),t:0,lance:!!lance};return true}
+function integ(u){return u*u*u-u*u*u*u/2}   // integrale de la rampe 3u2-2u3
 function stepFly(dt){
-  var f=fly,rem=f.L-f.s,vt=Math.min(f.vmax,Math.sqrt(2*f.a*Math.max(rem,0)));
-  for(var k=0;k<f.vc.length;k++){var dc=f.vc[k][0]-f.s;if(dc<-.05)continue;if(dc>8)break;vt=Math.min(vt,Math.sqrt(f.vc[k][1]*f.vc[k][1]+2*f.a*Math.max(0,dc)))}
-  if(rem>.002)vt=Math.max(vt,.06);
-  f.v+=Math.max(-f.a*1.6*dt,Math.min(f.a*dt,vt-f.v));f.s=Math.min(f.L,f.s+Math.max(0,f.v)*dt);curV=f.s>=f.L?0:f.v;
-  var e=f.L>1e-4?f.s/f.L:1,p=pathAt(f,f.s);st.x=p[0];st.y=p[1];
-  var q=pathAt(f,Math.min(f.L,f.s+1.2)),hd=Math.hypot(q[0]-p[0],q[1]-p[1])>.05?Math.atan2(q[1]-p[1],q[0]-p[0]):(f.yaw1==null?st.yaw:f.yaw1);
-  var a=sstep(0,.25,e),b=sstep(.45,1,e),y=f.yaw0+angDiff(f.yaw0,hd)*a,tgt=f.yaw1==null?y:y+angDiff(y,f.yaw1)*b;
-  if(f.cote)tgt=f.yaw0+angDiff(f.yaw0,f.yaw1)*s5(e);   // tableau voisin : pas de cote, le regard va droit au tableau sans detour
-  if(f.L<=1e-4&&f.yaw1!=null)tgt=f.yaw1;
-  var dy=angDiff(st.yaw,tgt)*(1-Math.exp(-dt*5)),my=1.3*dt;st.yaw+=Math.max(-my,Math.min(my,dy));   // le regard suit avec amorti, 75 degres/s au plus
-  var pt=f.pitch0+(f.pitch1-f.pitch0)*sstep(0,1,e);st.pitch+=(pt-st.pitch)*(1-Math.exp(-dt*7));
-  if(f.s>=f.L&&(f.yaw1==null||Math.abs(angDiff(st.yaw,f.yaw1))<.004)&&Math.abs(st.pitch-f.pitch1)<.004){if(f.yaw1!=null)st.yaw=f.yaw1;st.pitch=f.pitch1;fly=null;curV=0;arrived()}
+  var f=fly;f.t=Math.min(f.T,f.t+dt);var k,t=f.t;
+  if(f.lance){k=t/f.T;k=1-(1-k)*(1-k)*(1-k)*(1+k)}   // demarre lance, s'arrete sans a-coup
+  else{var R0=f.r,D=f.T-R0;k=t<R0?R0*integ(t/R0)/D:t>f.T-R0?1-R0*integ((f.T-t)/R0)/D:(R0/2+t-R0)/D}
+  st.x=f.x0+(f.x1-f.x0)*k;st.y=f.y0+(f.y1-f.y0)*k;st.yaw=f.yaw0+angDiff(f.yaw0,f.yaw1)*k;st.pitch=f.pitch0+(f.pitch1-f.pitch0)*k;
+  if(f.t>=f.T){st.x=f.x1;st.y=f.y1;st.yaw=f.yaw1;st.pitch=f.pitch1;fly=null;arrived()}
 }
+function approcher(x,y,yaw,pitch,recul,dx,dy){   // fondu jusqu'a un point en retrait, puis avancee droite
+  while(recul>.05&&!(libre(x-dx*recul,y-dy*recul)&&vue([x-dx*recul,y-dy*recul],[x,y])))recul-=.1;
+  if(CONFORT||recul<.15){fondu(x,y,yaw,pitch);arrived();return}
+  fondu(x-dx*recul,y-dy*recul,yaw,pitch);rouler(x,y,yaw==null?st.yaw:yaw,pitch,.65,1,true)}
 function viewOf(i){
   var h=HANG[i],t=Math.tan(T.MathUtils.degToRad(C.fov/2));
   var d=Math.max(h.ph/(2*t*.55),h.pw/(2*t*C.aspect*.5))+.05;d=Math.min(3.6,Math.max(1.7,d));
@@ -540,15 +521,16 @@ function viewOf(i){
 }
 function focus(i,quiet){
   if(!HANG.length)return;i=(i+HANG.length)%HANG.length;focused=i;var v=viewOf(i),h=HANG[i];
-  var pre=[v.x+h.nx*.9,v.y+h.ny*.9],r=null;   // point d'approche 90 cm en retrait : on arrive face au tableau, pas en glissant de cote
-  if(Math.hypot(st.x-v.x,st.y-v.y)>1.6&&libre(pre[0],pre[1])&&vue(pre,[v.x,v.y])){r=route([st.x,st.y],pre);if(r)r.push([v.x,v.y])}
-  if(!r)r=route([st.x,st.y],[v.x,v.y]);
-  flyTo(r,v.yaw,v.pitch);showFiche(i);if(!quiet)hideHint();
+  // tableau voisin sur le meme mur : travelling lateral, regard fixe ; sinon fondu et avancee
+  if(!CONFORT&&!fly&&Math.abs(angDiff(st.yaw,v.yaw))<.07&&Math.hypot(st.x-v.x,st.y-v.y)<3.4&&vue([st.x,st.y],[v.x,v.y]))rouler(v.x,v.y,v.yaw,v.pitch,.95,1.1);
+  else approcher(v.x,v.y,v.yaw,v.pitch,.6,Math.cos(v.yaw),Math.sin(v.yaw));
+  showFiche(i);if(!quiet)hideHint();
 }
 function release(){if(focused<0)return;focused=-1;showFiche(-1)}
 function nearest(){var best=0,bd=1e9;HANG.forEach(function(h,i){var dd=Math.hypot(h.x-st.x,h.y-st.y)+(roomOf(h.x,h.y)===roomOf(st.x,st.y)?0:50);if(dd<bd){bd=dd;best=i}});return best}
 function step(d){focus(focused<0?nearest():focused+d)}
-function walkTo(x,y){var t=snap(x,y);if(!t)return;release();flyTo(route([st.x,st.y],t),null,0)}
+function walkTo(x,y){var t=snap(x,y);if(!t)return;var enVol=!!fly;release();var L=Math.hypot(t[0]-st.x,t[1]-st.y),dx=(t[0]-st.x)/(L||1),dy=(t[1]-st.y)/(L||1);if(L<.1)return;
+  if(!CONFORT&&!enVol&&L<6&&vue([st.x,st.y],t))rouler(t[0],t[1],st.yaw,0,1.1,1.1);else approcher(t[0],t[1],st.yaw,0,.6,Math.cos(st.yaw),Math.sin(st.yaw))}
 function arrived(){if(auto){clearTimeout(autoT);autoT=setTimeout(function(){if(auto)focus(focused+1,true)},5200)}}
 function setAuto(on){auto=on;clearTimeout(autoT);var b=$('ba');b.setAttribute('aria-pressed',on);b.textContent=on?'Arrêter':'Visite guidée';if(on)focus(focused<0?nearest():focused+1,true)}
 function userAct(){if(auto)setAuto(false)}
@@ -602,7 +584,7 @@ var uiAt=performance.now();function wakeUI(){uiAt=performance.now();document.bod
 setInterval(function(){if(!started||CONFORT||!$('aide').hidden||$('plan').classList.contains('open'))return;if(performance.now()-uiAt>3500)document.body.classList.add('calm')},400);
 addEventListener('keydown',function(e){if(!started&&e.key==='Enter'&&!/^(BUTTON|INPUT)$/.test(e.target.tagName))$('enter').click()});
 $('enter').onclick=function(){if(started)return;var it=$('intro');it.classList.add('out');setTimeout(function(){it.hidden=true},950);wakeUI();CV.focus();
-  started=true;flyTo([[st.x,st.y],[1.7,4.2]],.4,0)};
+  started=true;if(CONFORT)fondu(1.6,4.5,0,0);else rouler(1.6,4.5,0,0,1,1.2)};
 
 // --- souris, doigt, molette, clavier
 var down=null,drag=false,RAY=new T.Raycaster(),NDC=new T.Vector2(),PTR={};
@@ -610,7 +592,7 @@ CV.addEventListener('pointerdown',function(e){PTR[e.pointerId]=1;if(Object.keys(
 CV.addEventListener('pointermove',function(e){
   if(!down||e.pointerId!==down.id)return;var dx=e.clientX-down.x,dy=e.clientY-down.y;
   if(!drag&&Math.hypot(dx,dy)>(e.pointerType==='touch'?10:6)){drag=true;CV.classList.add('drag');userAct();fly=null;release();hideHint()}
-  if(drag){var k=CONFORT?2*Math.atan(Math.tan(T.MathUtils.degToRad(C.fov/2))*C.aspect)/innerWidth:e.pointerType==='touch'?.0045:.0032;st.yaw=down.yaw+dx*k;st.pitch=Math.max(-.7,Math.min(.6,down.pitch+dy*k*(CONFORT?1:.8)))}
+  if(drag){var k=2*Math.atan(Math.tan(T.MathUtils.degToRad(C.fov/2))*C.aspect)/innerWidth*(CONFORT?1:1.35);st.yaw=down.yaw+dx*k;st.pitch=Math.max(-.7,Math.min(.6,down.pitch+dy*k*(CONFORT?1:.8)))}
 });
 function up(e){delete PTR[e.pointerId];CV.classList.remove('drag');if(down&&e.pointerId===down.id&&!drag&&e.type==='pointerup')pick(e.clientX,e.clientY);if(down&&e.pointerId===down.id)down=null}
 CV.addEventListener('pointerup',up);CV.addEventListener('pointercancel',up);
@@ -697,10 +679,10 @@ function loop(t){
   var brut=t-last, dt=Math.min(0.05,brut/1000); last=t;
   if(fly){stepFly(dt);if(lastPtr&&++hoverTick%3===0)hoverQ={x:lastPtr.x,y:lastPtr.y}}
   else{
-    var v=(keys['shift']?3.2:1.6)*dt, fx=0, fy=0;
+    var v=(keys['shift']?2.2:1.2)*dt, fx=0, fy=0;
     if(keys['arrowup']||keys['z']||keys['w']) fx+=1; if(keys['arrowdown']||keys['s']) fx-=1;
     if(keys['q']||keys['a']) fy+=1; if(keys['d']) fy-=1;
-    if(keys['arrowleft']) st.yaw+=1.6*dt; if(keys['arrowright']) st.yaw-=1.6*dt;
+    var vr=(keys['arrowleft']?.8:0)-(keys['arrowright']?.8:0);loop.vr=(loop.vr||0)+(vr-(loop.vr||0))*(1-Math.exp(-dt*9));if(Math.abs(loop.vr)>.004)st.yaw+=loop.vr*dt;
     var cx=Math.cos(st.yaw), sy=Math.sin(st.yaw), dx=(fx*cx-fy*sy)*v, dy=(fx*sy+fy*cx)*v;
     if(dx&&libre(st.x+dx,st.y)) st.x+=dx; if(dy&&libre(st.x,st.y+dy)) st.y+=dy;
   }
