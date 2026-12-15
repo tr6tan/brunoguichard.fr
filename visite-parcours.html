@@ -9,6 +9,8 @@
 html,body{height:100%;overflow:hidden;background:#fff;color:var(--ink);font:400 15px/1.4 var(--sans);letter-spacing:-.005em;-webkit-font-smoothing:antialiased;overscroll-behavior:none}
 canvas#c{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
 canvas#c.drag{cursor:grabbing}
+canvas#f{position:fixed;inset:0;z-index:1;width:100%;height:100%;pointer-events:none;opacity:0}
+canvas#f.part{transition:opacity .45s ease}
 a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;letter-spacing:inherit;padding:0}
 ol{list-style:none}
@@ -20,7 +22,7 @@ ol{list-style:none}
 .top nav{display:flex;gap:clamp(16px,2.4vw,32px)}
 .top nav a,.top nav button,.salles button,#ba{color:var(--mute);height:44px;display:inline-flex;align-items:center;white-space:nowrap}
 .top nav a:hover,.top nav button:hover,.salles button:hover,#ba:hover{color:var(--ink)}
-.top nav button[aria-expanded="true"],.salles button[aria-current],#ba[aria-pressed="true"]{color:var(--ink);text-decoration:underline;text-underline-offset:.3em;text-decoration-thickness:1px}
+.top nav button[aria-expanded="true"],.top nav button[aria-pressed="true"],.salles button[aria-current],#ba[aria-pressed="true"]{color:var(--ink);text-decoration:underline;text-underline-offset:.3em;text-decoration-thickness:1px}
 .bas{bottom:0;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;column-gap:24px;min-height:56px}
 .salles{display:flex;gap:clamp(14px,1.8vw,28px)}
 .oeuvre{display:flex;align-items:center;--c:#111}
@@ -50,11 +52,14 @@ body.calm .top,body.calm .bas,body.calm .panel{opacity:0;pointer-events:none}
 .plan li button[aria-current="true"]{background:var(--c);color:#fff}
 .intro{--r:#c81e00;position:fixed;inset:0;z-index:10;background:#fff;display:grid;place-items:center;padding:var(--m);transition:opacity .9s cubic-bezier(.4,0,.2,1)}
 .intro[hidden]{display:none}.intro.out{opacity:0;pointer-events:none}
-.intro .go{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.intro .go{display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center}
 .intro .t{font-size:13px;color:var(--mute)}
 .intro #enter{display:inline-flex;align-items:center;gap:22px;height:64px;padding:0 34px;border:2px solid var(--r);border-radius:32px;color:var(--r);font-size:1.5rem;letter-spacing:-.02em;font-weight:500;transition:background .15s,color .15s}
 .intro #enter:hover:not(:disabled),.intro #enter:focus-visible{background:var(--r);color:#fff}
 .intro #enter:disabled{border-color:var(--line);color:var(--mute);cursor:default}
+.intro label{display:flex;align-items:center;gap:12px;min-height:44px;max-width:400px;text-align:left;font-size:15px;line-height:1.35;cursor:pointer}
+.intro label input{flex:none;width:20px;height:20px;accent-color:var(--ink);cursor:pointer}
+.intro label span span{display:block;white-space:nowrap;color:var(--mute)}
 .coarse{display:none}@media(max-width:700px){.opt2{display:none}}
 @media(hover:none),(pointer:coarse){.fine{display:none}.coarse{display:inline}}
 @media(max-width:1020px){
@@ -67,13 +72,15 @@ body.calm .top,body.calm .bas,body.calm .panel{opacity:0;pointer-events:none}
   .top nav a.opt{display:none}
   .panel{left:0;width:auto;border-left:0;padding-left:var(--m)}
 }
+@media(max-width:350px){.top,.bas{font-size:13px}.top nav{gap:12px}}
 @media(prefers-reduced-motion:reduce){.top,.bas,.panel{transition:none}}
 </style></head><body>
 <header class="top">
   <a class="name" href="index.html">Bruno Guichard</a>
-  <nav aria-label="Navigation"><button id="planbtn" type="button" aria-expanded="false" aria-controls="plan">Plan</button><button id="helpbtn" type="button" aria-expanded="false" aria-controls="aide">Aide</button><a class="opt" href="visite.html">Grande halle</a><a href="index.html">Quitter<span class="opt2">&nbsp;la visite</span></a></nav>
+  <nav aria-label="Navigation"><button id="cfbtn" type="button" aria-pressed="false" title="Sans effet de marche, pour éviter le mal au cœur">Confort</button><button id="planbtn" type="button" aria-expanded="false" aria-controls="plan">Plan</button><button id="helpbtn" type="button" aria-expanded="false" aria-controls="aide">Aide</button><a class="opt" href="visite.html">Grande halle</a><a href="index.html">Quitter<span class="opt2">&nbsp;la visite</span></a></nav>
 </header>
 <canvas id="c" tabindex="0" role="application" aria-label="Parcours en quatre salles. Clic pour avancer, glisser pour regarder, N et P pour passer d’une œuvre à l’autre, Échap pour quitter une œuvre."></canvas>
+<canvas id="f" aria-hidden="true"></canvas>
 <footer class="bas">
   <nav class="salles" id="salles" aria-label="Salles"></nav>
   <section class="oeuvre" id="fiche" aria-label="Œuvre regardée">
@@ -94,6 +101,7 @@ body.calm .top,body.calm .bas,body.calm .panel{opacity:0;pointer-events:none}
     <dt class="fine">Flèches, ZQSD</dt><dd class="fine">marcher (Maj : plus vite)</dd>
     <dt class="fine">Échap</dt><dd class="fine">quitter un tableau</dd>
     <dt>← →</dt><dd>tableau précédent ou suivant</dd>
+    <dt>Confort</dt><dd>sans effet de marche, pour éviter le mal au cœur</dd>
     <dt>Visite guidée</dt><dd>passe seule d’une œuvre à l’autre</dd>
   </dl>
 </section>
@@ -102,7 +110,7 @@ body.calm .top,body.calm .bas,body.calm .panel{opacity:0;pointer-events:none}
   <button class="lbtn" id="lbtn" type="button" aria-expanded="false" aria-controls="list"><span>Liste des œuvres</span><span class="mute num">30</span></button>
   <ol id="list" hidden></ol>
 </aside>
-<div class="intro" id="intro"><div class="go"><button id="enter" type="button" disabled>Chargement</button></div></div>
+<div class="intro" id="intro"><div class="go"><button id="enter" type="button" disabled>Chargement</button><label><input type="checkbox" id="cfin"><span>Mode Confort<span>Sans effet de marche,<br>pour éviter le mal au cœur</span></span></label></div></div>
 <script src="three.global.js"></script>
 <script src="oeuvres.js"></script>
 <script src="cadres.js"></script>
@@ -460,15 +468,38 @@ function adoucir(path){
     out.push(path[path.length-1]);path=out}
   return path;
 }
+// --- mode Confort (mal des transports) : la camera n'est jamais vue en train de se deplacer. Chaque trajet devient un fondu
+//     entre deux images fixes, les fleches tournent par crans de 30 degres, le decor suit le doigt a l'identique, les bandeaux restent
+//     affiches (repere fixe) et les tableaux ne bougent pas au survol. Meme reglage memorise que la grande halle (cle « confort »).
+var CONFORT=matchMedia('(prefers-reduced-motion:reduce)').matches,SAUT=false,FV=$('f'),fondAt=-1e9;
+try{var cf0=localStorage.getItem('confort');if(cf0)CONFORT=cf0==='1'}catch(_){}
+function fondu(x,y,yaw,pitch){
+  R.render(S,C);var w=CV.width,h=CV.height,k=Math.min(1,2560/Math.max(w,h));FV.width=Math.round(w*k);FV.height=Math.round(h*k);FV.getContext('2d').drawImage(CV,0,0,FV.width,FV.height);
+  FV.classList.remove('part');FV.style.opacity=1;fondAt=performance.now();
+  fly=null;curV=0;st.x=x;st.y=y;if(yaw!=null)st.yaw=yaw;st.pitch=pitch||0;SAUT=true;
+  requestAnimationFrame(function(){requestAnimationFrame(function(){FV.classList.add('part');FV.style.opacity=0})});
+}
+function pas(k){   // clavier en mode Confort : un cran par appui
+  if(performance.now()-fondAt<260)return;
+  if(k==='arrowleft'||k==='arrowright'){fondu(st.x,st.y,st.yaw+(k==='arrowleft'?1:-1)*Math.PI/6,st.pitch);return}
+  var a=st.yaw+({arrowdown:Math.PI,s:Math.PI,q:Math.PI/2,a:Math.PI/2,d:-Math.PI/2}[k]||0),n=0;
+  while(n<1.5&&libre(st.x+Math.cos(a)*(n+.1),st.y+Math.sin(a)*(n+.1)))n+=.1;
+  if(n>.15)fondu(st.x+Math.cos(a)*n,st.y+Math.sin(a)*n,null,st.pitch);
+}
+function setConfort(on,garder){CONFORT=on;$('cfbtn').setAttribute('aria-pressed',on);$('cfin').checked=on;keys={};
+  if(garder)try{localStorage.setItem('confort',on?'1':'0')}catch(_){}
+  if(on&&fly){var e=fly.p[fly.p.length-1];fondu(e[0],e[1],fly.yaw1,fly.pitch1);arrived()}}
 var curV=0;   // vitesse en cours (m/s) : un nouveau clic repart a cette vitesse, sans a-coup
 function flyTo(path,yaw1,pitch1){
-  if(!path)return false;path=adoucir(path);var cum=[0];for(var k=1;k<path.length;k++)cum.push(cum[k-1]+Math.hypot(path[k][0]-path[k-1][0],path[k][1]-path[k-1][1]));
+  if(!path)return false;if(CONFORT){var fin=path[path.length-1];fondu(fin[0],fin[1],yaw1,pitch1);arrived();return true}
+  path=adoucir(path);var cum=[0];for(var k=1;k<path.length;k++)cum.push(cum[k-1]+Math.hypot(path[k][0]-path[k-1][0],path[k][1]-path[k-1][1]));
   var L=cum[cum.length-1];
   // marche : acceleration douce, vitesse de croisiere selon la distance, freinage calcule pour s'arreter pile ; la vitesse en cours est gardee
-  var vmax=Math.min(3.2,1.3+L/20),vc=[];   // vitesse de passage a chaque coin : plus le virage est serre, plus on ralentit
+  var vmax=Math.min(2.6,1.2+L/20),vc=[];   // vitesse de passage a chaque coin : plus le virage est serre, plus on ralentit
   for(k=1;k<path.length-1;k++){var ax=path[k][0]-path[k-1][0],ay=path[k][1]-path[k-1][1],bx=path[k+1][0]-path[k][0],by=path[k+1][1]-path[k][1],th=Math.abs(Math.atan2(ax*by-ay*bx,ax*bx+ay*by));
     vc.push([cum[k],Math.max(.3,vmax*Math.max(0,1-th/1.0))])}
-  fly={p:path,cum:cum,L:L,s:0,v:fly?curV:0,vmax:vmax,vc:vc,a:1.5,yaw0:st.yaw,yaw1:yaw1,pitch0:st.pitch,pitch1:pitch1==null?0:pitch1};return true;
+  fly={p:path,cum:cum,L:L,s:0,v:fly?curV:0,vmax:vmax,vc:vc,a:1.5,yaw0:st.yaw,yaw1:yaw1,pitch0:st.pitch,pitch1:pitch1==null?0:pitch1,
+    cote:yaw1!=null&&L<7&&Math.abs(angDiff(st.yaw,yaw1))<2&&L<1.45*Math.hypot(path[path.length-1][0]-path[0][0],path[path.length-1][1]-path[0][1])};return true;
 }
 function pathAt(f,s){var k=1;while(k<f.cum.length-1&&f.cum[k]<s)k++;var a=f.p[k-1],b=f.p[k],l=f.cum[k]-f.cum[k-1],t=l>1e-6?(s-f.cum[k-1])/l:1;t=Math.max(0,Math.min(1,t));return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
 function stepFly(dt){
@@ -479,8 +510,9 @@ function stepFly(dt){
   var e=f.L>1e-4?f.s/f.L:1,p=pathAt(f,f.s);st.x=p[0];st.y=p[1];
   var q=pathAt(f,Math.min(f.L,f.s+1.2)),hd=Math.hypot(q[0]-p[0],q[1]-p[1])>.05?Math.atan2(q[1]-p[1],q[0]-p[0]):(f.yaw1==null?st.yaw:f.yaw1);
   var a=sstep(0,.25,e),b=sstep(.45,1,e),y=f.yaw0+angDiff(f.yaw0,hd)*a,tgt=f.yaw1==null?y:y+angDiff(y,f.yaw1)*b;
+  if(f.cote)tgt=f.yaw0+angDiff(f.yaw0,f.yaw1)*s5(e);   // tableau voisin : pas de cote, le regard va droit au tableau sans detour
   if(f.L<=1e-4&&f.yaw1!=null)tgt=f.yaw1;
-  var dy=angDiff(st.yaw,tgt)*(1-Math.exp(-dt*7)),my=2.45*dt;st.yaw+=Math.max(-my,Math.min(my,dy));   // le regard suit avec amorti, 140 degres/s au plus
+  var dy=angDiff(st.yaw,tgt)*(1-Math.exp(-dt*5)),my=1.3*dt;st.yaw+=Math.max(-my,Math.min(my,dy));   // le regard suit avec amorti, 75 degres/s au plus
   var pt=f.pitch0+(f.pitch1-f.pitch0)*sstep(0,1,e);st.pitch+=(pt-st.pitch)*(1-Math.exp(-dt*7));
   if(f.s>=f.L&&(f.yaw1==null||Math.abs(angDiff(st.yaw,f.yaw1))<.004)&&Math.abs(st.pitch-f.pitch1)<.004){if(f.yaw1!=null)st.yaw=f.yaw1;st.pitch=f.pitch1;fly=null;curV=0;arrived()}
 }
@@ -552,7 +584,7 @@ $('helpbtn').onclick=function(e){e.stopPropagation();setAide($('aide').hidden)};
 addEventListener('pointerdown',function(e){if(!$('aide').hidden&&!$('aide').contains(e.target)&&e.target!==$('helpbtn'))setAide(false)});
 var uiAt=performance.now();function wakeUI(){uiAt=performance.now();document.body.classList.remove('calm')}
 ['pointermove','pointerdown','keydown','wheel','touchstart'].forEach(function(t){addEventListener(t,wakeUI,{passive:true})});
-setInterval(function(){if(!started||!$('aide').hidden||$('plan').classList.contains('open'))return;if(performance.now()-uiAt>3500)document.body.classList.add('calm')},400);
+setInterval(function(){if(!started||CONFORT||!$('aide').hidden||$('plan').classList.contains('open'))return;if(performance.now()-uiAt>3500)document.body.classList.add('calm')},400);
 $('enter').onclick=function(){var it=$('intro');it.classList.add('out');setTimeout(function(){it.hidden=true},900);started=true;CV.focus();flyTo([[st.x,st.y],[1.7,4.2]],.4,0)};
 
 // --- souris, doigt, molette, clavier
@@ -561,7 +593,7 @@ CV.addEventListener('pointerdown',function(e){PTR[e.pointerId]=1;if(Object.keys(
 CV.addEventListener('pointermove',function(e){
   if(!down||e.pointerId!==down.id)return;var dx=e.clientX-down.x,dy=e.clientY-down.y;
   if(!drag&&Math.hypot(dx,dy)>(e.pointerType==='touch'?10:6)){drag=true;CV.classList.add('drag');userAct();fly=null;release();hideHint()}
-  if(drag){var k=e.pointerType==='touch'?.0045:.0032;st.yaw=down.yaw+dx*k;st.pitch=Math.max(-.7,Math.min(.6,down.pitch+dy*k*.8))}
+  if(drag){var k=CONFORT?2*Math.atan(Math.tan(T.MathUtils.degToRad(C.fov/2))*C.aspect)/innerWidth:e.pointerType==='touch'?.0045:.0032;st.yaw=down.yaw+dx*k;st.pitch=Math.max(-.7,Math.min(.6,down.pitch+dy*k*(CONFORT?1:.8)))}
 });
 function up(e){delete PTR[e.pointerId];CV.classList.remove('drag');if(down&&e.pointerId===down.id&&!drag&&e.type==='pointerup')pick(e.clientX,e.clientY);if(down&&e.pointerId===down.id)down=null}
 CV.addEventListener('pointerup',up);CV.addEventListener('pointercancel',up);
@@ -581,10 +613,11 @@ addEventListener('keydown',function(e){
   if(k==='n'||k==='pagedown'||k===' '){e.preventDefault();userAct();step(1);return}
   if(k==='p'||k==='pageup'){e.preventDefault();userAct();step(-1);return}
   if(k==='l'){setAuto(!auto);return}
-  if(/^(arrow(up|down|left|right)|[zqsdwa]|shift)$/.test(k)){if(k!=='shift'){e.preventDefault();hideHint();userAct();fly=null;release()}keys[k]=true}
+  if(/^(arrow(up|down|left|right)|[zqsdwa]|shift)$/.test(k)){if(k!=='shift'){e.preventDefault();hideHint();userAct();fly=null;release();if(CONFORT){pas(k);return}}keys[k]=true}
 });
 addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false});
 addEventListener('blur',function(){keys={}});
+$('cfbtn').onclick=function(){setConfort(!CONFORT,true)};$('cfin').onchange=function(){setConfort(this.checked,true)};setConfort(CONFORT);
 function resize(){var w=innerWidth,h=innerHeight;R.setSize(w,h,false);C.aspect=w/h;C.fov=C.aspect<.8?72:(C.aspect<1.2?64:55);C.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
 
@@ -607,7 +640,7 @@ function hoverTest(){
   if(COARSE||fly||(down&&drag)||!started){HOV.want=-1;CV.style.cursor='';return}
   var r=CV.getBoundingClientRect();NDC.set((q.x-r.left)/r.width*2-1,-((q.y-r.top)/r.height)*2+1);RAY.setFromCamera(NDC,C);
   var hv=RAY.intersectObjects(PICK,false)[0];
-  HOV.want=hv?hv.object.userData.i:-1;CV.style.cursor=hv?'zoom-in':'';
+  HOV.want=hv&&!CONFORT?hv.object.userData.i:-1;CV.style.cursor=hv?'zoom-in':'';
   if(!hv){var o=RAY.ray.origin,d=RAY.ray.direction;if(d.y<-.01){var t=-o.y/d.y,bx=o.x+d.x*t,by=-(o.z+d.z*t);
     if(libre(bx,by)&&Math.hypot(bx-st.x,by-st.y)>.6&&Math.hypot(bx-st.x,by-st.y)<14&&vue([st.x,st.y],[bx,by])){if(MARK.vis<.05)MARK.m.position.set(bx,.006,-by);MARK.t=[bx,-by];MARK.want=1}}}
 }
@@ -634,8 +667,8 @@ function loop(t){
   C.rotation.order='YXZ'; C.rotation.y=st.yaw-Math.PI/2; C.rotation.x=st.pitch;
   var bouge=!!fly||!!(down&&drag)||keys['arrowup']||keys['arrowdown']||keys['arrowleft']||keys['arrowright']||keys['z']||keys['q']||keys['s']||keys['d']||keys['w']||keys['a'];
   if(bouge)stillAt=t;var hqOn=t-stillAt>250; if(hqOn!==HQ){HQ=hqOn;R.setPixelRatio(HQ?Math.min(PR*2,Math.sqrt(8.3e6/Math.max(1,innerWidth*innerHeight)),4):PR);R.setSize(innerWidth,innerHeight,false)}
-  var ex={0:.86,1:1.32,2:1.12,3:1.3}[roomOf(st.x,st.y)]; R.toneMappingExposure+=(ex-R.toneMappingExposure)*(1-Math.exp(-dt*2.5));
-  var dv=DEHV[roomOf(st.x,st.y)],dk=1-Math.exp(-dt*2.5);DEH.uLe.value+=(dv[0]-DEH.uLe.value)*dk;DEH.uSa.value+=(dv[2]-DEH.uSa.value)*dk;DEH.uTe.value.lerp(new T.Vector3().fromArray(dv[1]),dk);
+  var ex={0:.86,1:1.32,2:1.12,3:1.3}[roomOf(st.x,st.y)]; R.toneMappingExposure+=(ex-R.toneMappingExposure)*(SAUT?1:1-Math.exp(-dt*2.5));
+  var dv=DEHV[roomOf(st.x,st.y)],dk=SAUT?1:1-Math.exp(-dt*2.5);SAUT=false;DEH.uLe.value+=(dv[0]-DEH.uLe.value)*dk;DEH.uSa.value+=(dv[2]-DEH.uSa.value)*dk;DEH.uTe.value.lerp(new T.Vector3().fromArray(dv[1]),dk);
   if(DEHORS){var fp=DEHORS.fond.position,fx=7+18*sstep(6,25,st.x),fy=st.x<15.8?(st.y<10.8?4:16.8):4.5+12.6*sstep(4,18,st.y);fp.x+=(fx-fp.x)*dk;fp.z+=(-fy-fp.z)*dk}   // le centre du paysage suit la position du visiteur, sans saut d'une salle a l'autre
   var m4=!!DEHORS&&roomOf(st.x,st.y)===3&&st.x<13.8;if(m4!==loop.m4){loop.m4=m4;MASQ4.forEach(function(o){o.visible=!m4});HANG.forEach(function(h){if(h.room<3)h.g.visible=!m4})}   // exposition par salle
   hoverTest();hovStep(dt);markStep(dt);
